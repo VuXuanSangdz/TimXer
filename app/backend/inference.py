@@ -21,10 +21,40 @@ for p in (ROOT,):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-from src.common.constants import AGE_GROUP_LABELS_VI, AGE_GROUPS  # noqa: E402
-from src.data.audio_processing import process_clip  # noqa: E402
+from src.common.constants import AGE_GROUP_LABELS_VI, AGE_GROUPS, SAMPLE_RATE  # noqa: E402
+from src.data.audio_processing import load_audio, process_samples  # noqa: E402
 
 MODEL_DIR = APP_DIR / "model"
+
+
+class AudioInputError(ValueError):
+    """Lỗi bản ghi có thể hướng dẫn người dùng khắc phục."""
+
+
+def check_signal(samples: np.ndarray) -> list[str]:
+    """Check amplitude before peak normalization. This is not speech detection."""
+    if len(samples) < 0.8 * SAMPLE_RATE:
+        raise AudioInputError("Bản ghi quá ngắn. Hãy nói liên tục trong 3–8 giây.")
+    if not np.isfinite(samples).all():
+        raise AudioInputError("Âm thanh chứa giá trị không hợp lệ. Hãy chọn tệp khác.")
+    frame = SAMPLE_RATE // 50
+    frames = samples[:len(samples) // frame * frame].reshape(-1, frame)
+    rms = np.std(frames, axis=1)
+    if np.count_nonzero(rms >= 0.001) < 20:
+        raise AudioInputError("Tín hiệu quá yếu hoặc gần như im lặng. Kiểm tra micro và ghi lại.")
+    warnings = []
+    if np.mean(np.abs(samples) >= 0.999) > 0.01:
+        warnings.append("Âm thanh có dấu hiệu vỡ tiếng. Hãy giảm âm lượng đầu vào.")
+    if np.count_nonzero(rms >= 0.001) < 100:
+        warnings.append("Có ít hơn 2 giây tín hiệu rõ. Thử đọc một câu dài hơn.")
+    return warnings
+
+
+def softmax(logits: np.ndarray) -> np.ndarray:
+    if not np.isfinite(logits).all():
+        raise RuntimeError("Invalid model output")
+    scores = np.exp(logits - logits.max())
+    return scores / scores.sum()
 
 
 class VoiceAgePredictor:
@@ -106,17 +136,26 @@ class VoiceAgePredictor:
         self.info.setdefault("model_file", str(ckpt_path.name))
 
     # ------------------------------------------------------------------ predict
-    def predict(self, audio: bytes | str, recorded_at: datetime | None = None, source_mic: bool = False) -> dict:
-        t0 = time.time()
-        y, feats = process_clip(audio, recorded_at=recorded_at or datetime.now(), source_mic=source_mic, compute_formants=True)
+    def predict(self, audio: bytes | str, recorded_at: datetime | None = None, source_mic: bool = False,
+                explain: bool = False) -> dict:
+        t0 = time.perf_counter()
+        try:
+            raw, orig_sr = load_audio(audio)
+        except Exception as exc:
+            raise AudioInputError("Không đọc được âm thanh. Hãy thử tệp WAV hợp lệ.") from exc
+        warnings = check_signal(raw)
+        y, feats = process_samples(raw, orig_sr, recorded_at=recorded_at or datetime.now(), source_mic=source_mic)
+        if np.std(y) < 1e-5:
+            raise AudioInputError("Đoạn giữa bản ghi bị im lặng. Hãy chọn đoạn có tiếng nói.")
+        if feats.scalars["voiced_ratio"] < 0.1:
+            warnings.append("Khó xác định cao độ. Hãy thử ghi lại ở nơi yên tĩnh.")
         mel = feats.log_mel.astype(np.float32)[None]  # [1,128,T]
         x_ex = feats.exog.astype(np.float32).T[None]  # [1,T,13]
         prosody = self._prosody_vector(feats.scalars)  # [1,51] hoặc None
-        logits = self._run(mel, x_ex, prosody)
-        probs = np.exp(logits - logits.max())
-        probs = probs / probs.sum()
+        probs = softmax(self._run(mel, x_ex, prosody))
         k = int(probs.argmax())
-        return {
+        result = {
+            "warnings": warnings,
             "pred_group": AGE_GROUPS[k],
             "pred_label_vi": AGE_GROUP_LABELS_VI[AGE_GROUPS[k]],
             "confidence": float(probs[k]),
@@ -130,10 +169,37 @@ class VoiceAgePredictor:
                 "snr_db": round(float(feats.scalars.get("snr_db", 0)), 1),
                 "orig_sr": int(feats.scalars.get("orig_sr", 16000)),
             },
-            "latency_ms": int((time.time() - t0) * 1000),
             "backend": self.backend,
             "model": self.info.get("run_name", "timexer_dinov3"),
         }
+        if explain:
+            result["analysis"] = self._analyze(mel, x_ex, prosody, k, float(probs[k]))
+        result["latency_ms"] = int((time.perf_counter() - t0) * 1000)
+        return result
+
+    def _analyze(self, mel, x_ex, prosody, target, base_score):
+        """Measure score changes for the ORIGINAL winner. Never alter the primary prediction."""
+        mean_band = mel.mean(axis=2, keepdims=True)
+        deltas = []
+        # 251 frames at 20 ms, include the endpoint in the last second.
+        for indices in np.array_split(np.arange(mel.shape[-1] - 1), 5):
+            stop = int(indices[-1]) + 1
+            if stop == mel.shape[-1] - 1:
+                stop += 1
+            masked = mel.copy()
+            masked[:, :, indices[0]:stop] = mean_band
+            score = softmax(self._run(masked, x_ex, prosody))[target]
+            deltas.append(round(100 * (base_score - float(score)), 2))
+        # Quantize the display only. Keep the full precision features for inference.
+        image = np.rint((np.clip(mel[0], -80, 0) + 80) * (255 / 80)).astype(np.uint8)
+        analysis = {"mel": image[::-1].tolist(), "drop_pp": deltas}
+        if prosody is not None:
+            neutral = softmax(self._run(mel, x_ex, np.zeros_like(prosody)))
+            analysis["neutral_prosody"] = {
+                "pred_group": AGE_GROUPS[int(neutral.argmax())],
+                "original_group_score": float(neutral[target]),
+            }
+        return analysis
 
     def _run(self, mel: np.ndarray, x_ex: np.ndarray, prosody: np.ndarray | None) -> np.ndarray:
         if self.backend == "onnxruntime":

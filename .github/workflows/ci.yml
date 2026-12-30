@@ -17,9 +17,9 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install pytest
-      - name: Kiểm tra công thức loss TimeXer-DINOv3
-        run: python -m pytest tests/test_loss.py -q
+          pip install pytest httpx -r app/requirements-render.txt
+      - name: Kiểm tra loss, API ONNX và báo cáo thực nghiệm
+        run: python -m pytest tests -q
 
   docker-build:
     runs-on: ubuntu-latest

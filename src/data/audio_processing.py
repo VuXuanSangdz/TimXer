@@ -314,6 +314,18 @@ def process_clip(
 ) -> tuple[np.ndarray, VoiceFeatures]:
     """Tiện ích end-to-end: file/bytes -> (waveform chuẩn hoá, VoiceFeatures)."""
     y, orig_sr = load_audio(source)
+    return process_samples(y, orig_sr, recorded_at, source_mic, do_denoise, compute_formants)
+
+
+def process_samples(
+    y: np.ndarray,
+    orig_sr: int,
+    recorded_at: datetime | None = None,
+    source_mic: bool = False,
+    do_denoise: bool = True,
+    compute_formants: bool = True,
+) -> tuple[np.ndarray, VoiceFeatures]:
+    """Dùng chung sau load_audio. y đã ở SAMPLE_RATE, orig_sr chỉ là metadata."""
     y, st = preprocess_waveform(y, SAMPLE_RATE, do_denoise=do_denoise)
     feats = extract_features(
         y,

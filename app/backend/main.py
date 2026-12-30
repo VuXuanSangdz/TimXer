@@ -7,15 +7,22 @@ Docker/HF:    xem app/Dockerfile
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import os
 import sqlite3
 import sys
 import uuid
+import wave
+from contextlib import asynccontextmanager
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+import numpy as np
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -23,8 +30,8 @@ APP_DIR = Path(__file__).resolve().parents[1]
 ROOT = APP_DIR.parent
 sys.path.insert(0, str(ROOT))
 
-from app.backend.inference import VoiceAgePredictor  # noqa: E402
-from src.common.constants import AGE_GROUP_LABELS_VI, AGE_GROUPS, age_years_to_group  # noqa: E402
+from app.backend.inference import AudioInputError, VoiceAgePredictor, check_signal  # noqa: E402
+from src.common.constants import AGE_GROUP_LABELS_VI, AGE_GROUPS, SAMPLE_RATE, age_years_to_group  # noqa: E402
 
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", APP_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -32,7 +39,6 @@ PRIVATE_RAW_DIR = Path(os.environ.get("PRIVATE_RAW_DIR", ROOT / "data" / "raw" /
 DB_PATH = DATA_DIR / "history.db"
 MAX_UPLOAD_MB = 15
 
-app = FastAPI(title="TimeXer AI — Dự đoán độ tuổi từ giọng nói", version="1.0.0")
 predictor: VoiceAgePredictor | None = None
 
 
@@ -47,11 +53,34 @@ def db() -> sqlite3.Connection:
     return con
 
 
-@app.on_event("startup")
-def _startup() -> None:
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global predictor
     predictor = VoiceAgePredictor()
-    db().close()
+    # One graph at a time on the small CPU deployment, without blocking /api/health.
+    app.state.inference_slot = asyncio.Semaphore(1)
+    con = db()
+    with con:
+        # Older records have no browser owner and are intentionally not exposed.
+        if "owner" not in {row[1] for row in con.execute("PRAGMA table_info(history)")}:
+            con.execute("ALTER TABLE history ADD COLUMN owner TEXT")
+        con.execute("CREATE INDEX IF NOT EXISTS history_owner ON history(owner, ts DESC)")
+    con.close()
+    yield
+    predictor = None
+
+
+app = FastAPI(title="TimeXer AI — Dự đoán nhóm tuổi từ giọng nói", version="1.1.0", lifespan=lifespan)
+
+
+def browser_id(request: Request, response: Response) -> str:
+    key = request.cookies.get("timexer_history", "")
+    if len(key) != 32 or not all(c in "0123456789abcdef" for c in key):
+        key = uuid.uuid4().hex
+        response.set_cookie("timexer_history", key, httponly=True, samesite="lax",
+                            secure=request.url.scheme == "https", max_age=30 * 86400)
+    response.headers["Cache-Control"] = "private, no-store"
+    return key
 
 
 # ----------------------------------------------------------------------------- API
@@ -66,7 +95,7 @@ def model_info():
 
 
 async def _read_upload(file: UploadFile) -> bytes:
-    blob = await file.read()
+    blob = await file.read(MAX_UPLOAD_MB * 1024 * 1024 + 1)
     if not blob:
         raise HTTPException(400, "File rỗng")
     if len(blob) > MAX_UPLOAD_MB * 1024 * 1024:
@@ -75,7 +104,8 @@ async def _read_upload(file: UploadFile) -> bytes:
 
 
 @app.post("/api/predict")
-async def predict(file: UploadFile = File(...), source: str = Form("upload"), recorded_at: str | None = Form(None)):
+async def predict(request: Request, response: Response, file: UploadFile = File(...), source: str = Form("upload"),
+                  recorded_at: str | None = Form(None), explain: bool = Form(False)):
     assert predictor is not None
     blob = await _read_upload(file)
     try:
@@ -83,26 +113,35 @@ async def predict(file: UploadFile = File(...), source: str = Form("upload"), re
     except ValueError:
         rec = datetime.now()
     try:
-        res = predictor.predict(blob, recorded_at=rec, source_mic=(source == "mic"))
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(422, f"Không đọc được âm thanh: {e}") from e
+        async with request.app.state.inference_slot:
+            res = await run_in_threadpool(predictor.predict, blob, recorded_at=rec, source_mic=(source == "mic"),
+                                          explain=explain)
+    except AudioInputError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:
+        logging.exception("Inference failed")
+        raise HTTPException(500, "Mô hình gặp lỗi khi phân tích. Hãy thử lại.") from e
     rid = uuid.uuid4().hex[:12]
     res["id"] = rid
     res["timestamp"] = rec.isoformat(timespec="seconds")
     res["filename"] = file.filename or ("recording.wav" if source == "mic" else "upload")
     con = db()
     con.execute(
-        "INSERT INTO history VALUES (?,?,?,?,?,?,?,?,?)",
-        (rid, res["timestamp"], res["filename"], source, res["pred_group"], res["confidence"], json.dumps(res["probs"]), json.dumps(res["features"]), res["latency_ms"]),
+        "INSERT INTO history (id, ts, filename, source, pred_group, confidence, probs, features, latency_ms, owner) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (rid, res["timestamp"], res["filename"], source, res["pred_group"], res["confidence"],
+         json.dumps(res["probs"]), json.dumps(res["features"]), res["latency_ms"], browser_id(request, response)),
     )
     con.commit(); con.close()
     return res
 
 
 @app.get("/api/history")
-def history(limit: int = 20):
+def history(request: Request, response: Response, limit: int = Query(20, ge=1, le=100)):
     con = db()
-    rows = con.execute("SELECT id, ts, filename, source, pred_group, confidence, probs, features, latency_ms FROM history ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+    rows = con.execute("SELECT id, ts, filename, source, pred_group, confidence, probs, features, latency_ms "
+                       "FROM history WHERE owner=? ORDER BY ts DESC LIMIT ?",
+                       (browser_id(request, response), limit)).fetchall()
     con.close()
     return [
         {"id": r[0], "timestamp": r[1], "filename": r[2], "source": r[3], "pred_group": r[4], "pred_label_vi": AGE_GROUP_LABELS_VI.get(r[4], r[4]), "confidence": r[5], "probs": json.loads(r[6]), "features": json.loads(r[7]), "latency_ms": r[8]}
@@ -111,9 +150,29 @@ def history(limit: int = 20):
 
 
 @app.delete("/api/history")
-def clear_history():
-    con = db(); con.execute("DELETE FROM history"); con.commit(); con.close()
+def clear_history(request: Request, response: Response):
+    con = db()
+    con.execute("DELETE FROM history WHERE owner=?", (browser_id(request, response),))
+    con.commit()
+    con.close()
     return {"ok": True}
+
+
+def validate_contribution(blob: bytes) -> list[str]:
+    """Only store audio that matches the WAV format used by the collection page."""
+    try:
+        with wave.open(BytesIO(blob), "rb") as audio:
+            if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, SAMPLE_RATE):
+                raise ValueError
+            samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")
+            if len(samples) != audio.getnframes():
+                raise ValueError
+    except (wave.Error, EOFError, ValueError) as exc:
+        raise HTTPException(422, "Cần tệp WAV mono PCM 16 bit, 16 kHz. Hãy dùng trang Đóng góp dữ liệu.") from exc
+    try:
+        return check_signal(samples.astype(np.float32) / 32768)
+    except AudioInputError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.post("/api/collect")
@@ -133,15 +192,21 @@ async def collect(
     if consent.lower() not in ("true", "1", "yes", "on"):
         raise HTTPException(400, "Cần đồng ý chia sẻ dữ liệu (consent)")
     group = (age_group or "").strip()
-    if group not in AGE_GROUPS:
-        raw = (age or "").strip()
-        if not raw:
-            raise HTTPException(400, "Thiếu tuổi hoặc nhóm tuổi")
+    raw = (age or "").strip()
+    if raw:
         try:
-            group = age_years_to_group(float(raw))
-        except ValueError as e:
-            raise HTTPException(400, f"Tuổi không hợp lệ: {raw}") from e
+            years = int(raw)
+        except ValueError as exc:
+            raise HTTPException(400, "Tuổi phải là số nguyên.") from exc
+        if not 5 <= years <= 100:
+            raise HTTPException(400, "Hãy nhập tuổi trong khoảng 5–100.")
+        if group and group != age_years_to_group(years):
+            raise HTTPException(400, "Tuổi và nhóm tuổi không khớp. Hãy kiểm tra lại.")
+        group = age_years_to_group(years)
+    if group not in AGE_GROUPS:
+        raise HTTPException(400, "Hãy nhập tuổi hoặc chọn một nhóm tuổi hợp lệ.")
     blob = await _read_upload(file)
+    warnings = await run_in_threadpool(validate_contribution, blob)
     PRIVATE_RAW_DIR.mkdir(parents=True, exist_ok=True)
     cid = datetime.now().strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:6]
     ext = ".wav"  # frontend luôn gửi WAV PCM 16 kHz sau decodeToWav
@@ -149,13 +214,14 @@ async def collect(
     meta = {
         "clip_id": cid, "recorded_at": datetime.now().isoformat(timespec="seconds"), "age": age, "age_group": group,
         "gender": gender, "locale": locale, "device": device, "environment": environment,
-        "speaker_id": speaker_id or f"anon_{uuid.uuid4().hex[:8]}", "sentence": sentence, "consent": True,
+        "speaker_id": speaker_id.strip() or f"anon_{uuid.uuid4().hex[:12]}", "sentence": sentence, "consent": True,
+        "quality_warnings": warnings,
     }
     (PRIVATE_RAW_DIR / f"{cid}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     con = db()
     con.execute("INSERT INTO contributions VALUES (?,?,?,?,?,?,?,?)", (cid, meta["recorded_at"], group, gender, locale, device, environment, f"{cid}{ext}"))
     con.commit(); con.close()
-    return {"ok": True, "clip_id": cid, "age_group": group}
+    return {"ok": True, "clip_id": cid, "age_group": group, "warnings": warnings}
 
 
 @app.get("/api/collect/stats")

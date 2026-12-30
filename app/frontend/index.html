@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TimeXer AI — Dự đoán độ tuổi từ giọng nói</title>
+  <title>TimeXer AI — Dự đoán nhóm tuổi từ giọng nói</title>
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%233b6cf5'/%3E%3Crect x='26' y='14' width='12' height='26' rx='6' fill='white'/%3E%3Cpath d='M20 34a12 12 0 0 0 24 0M32 46v8' stroke='white' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
 </head>
@@ -16,13 +16,13 @@
       <div class="brand-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <h1 class="brand-title">TimeXer AI</h1>
-    <p class="brand-sub">Dự đoán độ tuổi từ giọng nói</p>
+    <p class="brand-sub">Phân tích giọng nói</p>
 
     <nav class="nav">
-      <a href="#home" class="nav-item active" data-view="home"><span class="ico">⌂</span>Trang chủ</a>
-      <a href="#predict" class="nav-item" data-view="predict"><span class="ico">♫</span>Dự đoán</a>
+      <a href="#home" class="nav-item active" data-view="home"><span class="ico">♫</span>Dự đoán</a>
+      <a href="/static/evaluation.html" class="nav-item"><span class="ico">▥</span>Thực nghiệm</a>
       <a href="#history" class="nav-item" data-view="history"><span class="ico">◷</span>Lịch sử</a>
-      <a href="#settings" class="nav-item" data-view="settings"><span class="ico">⚙</span>Cài đặt</a>
+      <a href="#settings" class="nav-item" data-view="settings"><span class="ico">⚙</span>Mô hình</a>
       <a href="/collect" class="nav-item"><span class="ico">⇪</span>Đóng góp dữ liệu</a>
     </nav>
 
@@ -30,8 +30,8 @@
       <div class="wave-sm" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <p class="muted-sm">Ứng dụng AI sử dụng mô hình TimeXer + DINOv3</p>
       <div class="privacy">
-        <div class="privacy-head"><span class="check">✓</span> Bảo mật dữ liệu</div>
-        <p>Âm thanh của bạn được xử lý an toàn và không lưu trữ nếu bạn không đồng ý đóng góp.</p>
+        <div class="privacy-head"><span class="check">✓</span> Quyền riêng tư</div>
+        <p>Máy chủ lưu tên tệp, đặc trưng tóm tắt và kết quả theo trình duyệt. Âm thanh chỉ được lưu khi bạn gửi ở trang đóng góp.</p>
       </div>
     </div>
   </aside>
@@ -40,13 +40,13 @@
   <main class="main">
     <header class="topbar">
       <div class="topbar-left">
-        <div class="topbar-ico">▐▌▐</div>
         <div>
-          <h2>Dự đoán độ tuổi từ giọng nói</h2>
-          <p class="muted">Tải lên hoặc ghi âm giọng nói để AI phân tích và dự đoán nhóm tuổi của bạn.</p>
+          <div class="eyebrow">TimeXer · DINOv3 ViT-S/16</div>
+          <h2 id="page-title">Dự đoán nhóm tuổi từ giọng nói</h2>
+          <p class="muted" id="page-sub">Mô hình phân loại 5 nhóm tuổi. Kết quả mang tính tham khảo.</p>
         </div>
       </div>
-      <div class="user"><span class="avatar">●</span> Người dùng <span class="chev">⌄</span></div>
+      <a class="link-btn" href="/static/evaluation.html">Xem thực nghiệm →</a>
     </header>
 
     <!-- ===== HOME / PREDICT ===== -->
@@ -55,16 +55,16 @@
         <!-- Input card -->
         <div class="card">
           <div class="tabs">
-            <button class="tab active" data-tab="mic">🎤 Ghi âm trực tiếp</button>
-            <button class="tab" data-tab="upload">⇧ Tải lên file âm thanh</button>
+            <button class="tab active" data-tab="mic">Ghi âm trực tiếp</button>
+            <button class="tab" data-tab="upload">Tải tệp âm thanh</button>
           </div>
 
           <div class="tab-pane active" id="pane-mic">
             <div class="mic-wrap">
-              <button id="btn-record" class="mic-btn" title="Bắt đầu / dừng ghi âm"><span class="mic-ico">🎙</span></button>
+              <button id="btn-record" class="mic-btn" aria-label="Bắt đầu hoặc dừng ghi âm"><svg width="36" height="36" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg></button>
             </div>
             <p class="mic-title" id="mic-title">Nhấn để bắt đầu ghi âm</p>
-            <p class="muted center" id="mic-sub">Nói 3–8 giây. Hoặc tải lên file âm thanh (MP3, WAV, …)</p>
+            <p class="muted center" id="mic-sub">Nói rõ trong 3–8 giây, mỗi lần một người.</p>
           </div>
 
           <div class="tab-pane" id="pane-upload">
@@ -82,26 +82,46 @@
             <span class="time" id="time">0:00 / 0:00</span>
           </div>
 
-          <button class="primary-btn" id="btn-predict" disabled>✧ Dự đoán độ tuổi</button>
-          <p class="error" id="error" hidden></p>
+          <label class="explain-option"><input id="explain" type="checkbox" checked /> Phân tích ảnh phổ và độ nhạy <small>+6 lượt suy luận</small></label>
+          <button class="primary-btn" id="btn-predict" disabled>Dự đoán nhóm tuổi</button>
+          <p class="error" role="alert" id="error" hidden></p>
         </div>
 
         <!-- Result card -->
         <div class="card">
           <h3 class="card-title"><span class="spark">✦</span> Kết quả dự đoán</h3>
-          <div class="result-hero" id="result-hero">
-            <div class="face" id="face">🙂</div>
+          <div class="result-hero" id="result-hero" aria-live="polite">
             <div>
-              <div class="muted-sm">Độ tuổi dự đoán</div>
-              <div class="result-age" id="result-age">— </div>
-              <div class="conf-pill" id="conf-pill">◎ Độ tin cậy: —</div>
+              <div class="result-age" id="result-age">Chưa có bản ghi</div>
+              <div class="conf-pill" id="conf-pill" hidden></div>
+              <div id="runner-up">Ghi âm hoặc chọn tệp để bắt đầu.</div>
             </div>
           </div>
-          <h4 class="sub-title">Xác suất cho từng nhóm tuổi</h4>
+          <h4 class="sub-title">Điểm softmax theo nhóm tuổi</h4>
           <div class="prob-list" id="prob-list"></div>
+          <p class="score-note">Điểm cao nhất không cho biết xác suất đoán đúng. <a href="/static/evaluation.html#threshold" target="_blank" rel="noopener">Kiểm tra trên tập test ↗</a></p>
+          <p class="signal-warnings" id="warnings" hidden></p>
           <div class="feat-row" id="feat-row"></div>
         </div>
       </div>
+
+      <section class="card history-card analysis" id="analysis" hidden>
+        <div class="eyebrow">Độ nhạy của dự đoán</div>
+        <h3 id="analysis-title"></h3>
+        <p class="muted">Phổ log-Mel 128 × 251 sau chuẩn hóa về 5 giây. Màu sáng biểu thị năng lượng cao hơn.</p>
+        <div class="mel-plot">
+          <canvas id="mel" width="251" height="128" aria-label="Phổ log-Mel theo thời gian, tần số cao ở trên"></canvas>
+          <span>8 kHz</span><span>20 Hz</span>
+        </div>
+        <div id="occlusions" class="occlusions"></div>
+        <p id="occlusion-summary"></p>
+        <p id="prosody-summary"></p>
+        <details>
+          <summary>Cách đọc thí nghiệm</summary>
+          <p>Mỗi lần chạy lại, hệ thống thay một giây trên phổ bằng giá trị trung bình theo thời gian của từng dải Mel. Các đầu vào khác được giữ nguyên. Số hiển thị bằng điểm ban đầu trừ điểm sau khi che của cùng nhóm tuổi, tính bằng điểm phần trăm.</p>
+          <p>Thử nghiệm ngữ điệu thay 51 đặc trưng bằng trung bình tập huấn luyện. Đây là phép thử độ nhạy của mô hình hiện tại. Các đầu vào vẫn có thể chứa thông tin trùng nhau, nên kết quả không chứng minh quan hệ nhân quả. Trục thời gian tính trên đoạn đã cắt giữa hoặc đệm thêm im lặng.</p>
+        </details>
+      </section>
 
       <!-- History -->
       <div class="card history-card">
@@ -110,10 +130,10 @@
           <a href="#history" class="link-btn" data-view="history">Xem tất cả →</a>
         </div>
         <table class="table">
-          <thead><tr><th>Thời gian</th><th>Tệp âm thanh</th><th>Độ tuổi dự đoán</th><th>Độ tin cậy</th><th>Phân phối xác suất</th><th></th></tr></thead>
+          <thead><tr><th>Thời gian</th><th>Tệp âm thanh</th><th>Nhóm tuổi</th><th>Điểm cao nhất</th><th>Điểm softmax</th></tr></thead>
           <tbody id="history-body"></tbody>
         </table>
-        <p class="muted-xs">Giao diện theo thiết kế “TimeXer AI” · Mô hình TimeXer-DINOv3 huấn luyện trên dữ liệu Common Voice + dữ liệu đóng góp.</p>
+        <p class="muted-xs">Lịch sử của trình duyệt này. Bạn có thể xóa trong mục Lịch sử.</p>
       </div>
     </section>
 
@@ -121,11 +141,11 @@
     <section id="view-history" class="view">
       <div class="card">
         <div class="card-head">
-          <h3 class="card-title"><span class="ico-blue">◷</span> Toàn bộ lịch sử</h3>
+          <h3 class="card-title"><span class="ico-blue">◷</span> 100 lượt gần nhất</h3>
           <button class="ghost-btn" id="btn-clear">Xoá lịch sử</button>
         </div>
         <table class="table">
-          <thead><tr><th>Thời gian</th><th>Tệp âm thanh</th><th>Độ tuổi dự đoán</th><th>Độ tin cậy</th><th>Phân phối xác suất</th><th></th></tr></thead>
+          <thead><tr><th>Thời gian</th><th>Tệp âm thanh</th><th>Nhóm tuổi</th><th>Điểm cao nhất</th><th>Điểm softmax</th></tr></thead>
           <tbody id="history-body-full"></tbody>
         </table>
       </div>
@@ -134,7 +154,7 @@
     <!-- ===== SETTINGS ===== -->
     <section id="view-settings" class="view">
       <div class="card">
-        <h3 class="card-title">⚙ Cài đặt & thông tin mô hình</h3>
+        <h3 class="card-title">Thông tin mô hình</h3>
         <dl class="kv" id="model-info"></dl>
         <h4 class="sub-title">Kiến trúc</h4>
         <ol class="arch">
@@ -142,7 +162,7 @@
           <li><b>(b) Exogenous embedding</b>: 13 biến ngoại sinh (giờ/thứ ghi âm, thời lượng, SNR, RMS, nguồn mic/upload, sample-rate, F0/energy/ZCR/centroid theo khung) → 13 variate token.</li>
           <li><b>(c) Self-Attention</b> theo thời gian trên token nội sinh.</li>
           <li><b>(d) Cross-Attention</b>: global token (query) ↔ variate token (key/value).</li>
-          <li><b>Head</b>: [global ‖ mean(patch)] → MLP → 5 nhóm tuổi.</li>
+          <li><b>Head</b> · [global ‖ mean(patch, prosody)] → MLP → 5 nhóm tuổi. Token prosody mã hóa 51 thống kê giọng nói.</li>
         </ol>
       </div>
     </section>
@@ -156,7 +176,6 @@
     <td><span class="badge"></span></td>
     <td class="t-conf"></td>
     <td><div class="mini-bar"><i></i></div></td>
-    <td class="t-more">›</td>
   </tr>
 </template>
 

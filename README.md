@@ -1,5 +1,18 @@
 # TimeXer‑DINOv3 — Dự đoán nhóm tuổi từ giọng nói
 
+**Bản demo cho buổi báo cáo** · [Kịch bản 5 phút và câu hỏi phản biện](reports/BAO_CAO.md) · [Ảnh trang thực nghiệm](reports/figures/app_evaluation.png)
+
+Chạy từ thư mục gốc bằng Python 3.11 trong môi trường ảo. Mô hình ONNX đã có sẵn.
+
+```bash
+python -m pip install -r app/requirements-render.txt
+python scripts/run_demo.py
+```
+
+Script khởi tạo thư viện âm thanh rồi mở [Dự đoán](http://127.0.0.1:7860/). Có thể chuyển sang [Thực nghiệm](http://127.0.0.1:7860/static/evaluation.html). Dùng `--no-browser` để tắt tự mở trình duyệt, `--port 7861` nếu cổng mặc định đang bận và Ctrl+C để dừng. Nên chạy thử một lần trước buổi báo cáo vì thư viện xử lý âm thanh cần thời gian khởi tạo. Nhánh này giữ nguyên trọng số đã xuất.
+
+**Nếu chỉ cần bảng thực nghiệm ngoại tuyến**, cài NumPy rồi chạy `python scripts/10_evaluate_demo.py --html Thuc-nghiem-TimeXer.html`. Mở tệp kết quả trong trình duyệt. Script đối chiếu mã bản ghi, người nói, nhãn và ngôn ngữ giữa sáu tệp dự đoán, sau đó tạo lại `app/frontend/evaluation.json` chỉ chứa số liệu tổng hợp. Tệp HTML không cần máy chủ, micro hay dữ liệu âm thanh. Hai mô hình học máy cổ điển trong bảng §5 chỉ có số liệu tổng hợp nên không xuất hiện trong bộ lọc này.
+
 > **TimeXer** (Wang et al., NeurIPS 2024) với khối *Endogenous Embedding* được **thay bằng DINOv3** (Meta AI, 2025).
 > Dự án làm trọn 3 yêu cầu: (1) code thay encoder bằng DINOv3, (2) thu thập dữ liệu theo luồng thiết kế → Kaggle,
 > (3) hệ thống web theo bản thiết kế UI kèm mô hình đã xuất → deploy.
@@ -211,11 +224,11 @@ python kaggle/make_data_pipeline_notebook.py && kaggle kernels push -p kaggle/da
 ## 5. Thí nghiệm & kết quả
 
 Thiết lập: split **speaker‑disjoint** (train/val/test ≈ 70/15/15 theo người nói), CPU Intel i7‑1270P, backbone đóng
-băng, AdamW + cosine, class‑weight ∝ (N/n_c)^0.5 + balanced sampler, early stopping theo macro‑F1 (val).
+băng, AdamW + cosine, class‑weight ∝ (N/n_c)^0.5 + balanced sampler, early stopping theo Macro-F1 − 0,1 × ordinal MAE trên tập xác thực.
 Chỉ số: Accuracy, Balanced‑Acc, **Macro‑F1** (chính), Ordinal‑MAE (khoảng cách nhóm), Within ±1 nhóm.
 
 <!-- RESULTS_TABLE_START -->
-Tập test: 1 255 clip / người nói chưa thấy khi train (bảng sinh bởi `scripts/08_build_report.py` → `reports/model_comparison.md`).
+Tập test gồm 1.255 bản ghi của 454 người nói (bảng sinh bởi `scripts/08_build_report.py` → `reports/model_comparison.md`).
 
 | Mô hình | Acc | Bal-Acc | Macro-F1 | Ordinal MAE | Within ±1 | Params học |
 |---|---|---|---|---|---|---|
@@ -238,18 +251,15 @@ Per‑class F1 (mô hình đề xuất): `<18` 0.32 · `18‑29` 0.44 · `30‑4
 
 **Nhận xét**
 
-* **DINOv3 thay EnEmbedding giúp TimeXer tốt hơn rõ rệt**: cùng phần (b)(c)(d) và cùng head, đổi khối (a) từ linear
-  patch sang DINOv3 tăng macro‑F1 0.251 → 0.307 (không prosody) và 0.321 → 0.335 (có prosody), accuracy 30.0% → 35.5%
-  và 36.3% → 39.0%.
-* **Cách gộp token quan trọng**: lấy mean theo tần số (`temporal`) hoặc dùng cả lưới 196 token (`grid`) đều kém hơn
-  `temporal_concat` (nối 14 dải tần của cùng cột thời gian) — ảnh phổ không đẳng hướng như ảnh tự nhiên, trục tần số
-  mang thông tin tuổi (F0, formant) nên không được "trung bình hoá" đi; lưới 196 token lại quá nhiều token cho tập
-  dữ liệu nhỏ → overfit.
-* **Prosody token** (MFCC/F0/formant/energy ở mức clip — đúng các đặc trưng trong luồng slide 2) bổ sung thông tin
-  mà ảnh phổ 224×224 làm mờ đi, giúp cả hai biến thể TimeXer; đây cũng là lý do HGB trên 51 đặc trưng tay vẫn là
-  baseline rất mạnh (40.6% acc, nhưng macro‑F1 0.328 < 0.335 vì kém ở nhóm thiểu số).
-* Bài toán 5 nhóm tuổi từ 5 s giọng nói của người nói **chưa từng thấy** là bài toán khó (within ±1 nhóm ≈ 75%);
-  giới hạn chính là dữ liệu nhỏ, nhãn thập niên thô và backbone đóng băng do train trên CPU.
+* **So sánh có đối chứng.** Khi cùng dùng token ngữ điệu, thay linear patch bằng DINOv3 đưa Macro-F1 từ 0,321 lên 0,335. Chênh lệch +0,014 có khoảng tin cậy bootstrap 95% [−0,027, +0,057]. Khi so cả hệ thống với linear patch không ngữ điệu, mức tăng là +0,084 [0,027, 0,133]. So sánh thứ hai thay cả encoder lẫn token ngữ điệu.
+* **Phương pháp.** Script [10_evaluate_demo.py](scripts/10_evaluate_demo.py) lấy mẫu lại theo người nói, ghép cặp trên cùng các bản ghi, 2.000 lần với seed 42. Các khoảng phản ánh biến động lấy mẫu kiểm thử, chưa tính biến động giữa các lần huấn luyện hoặc hiệu chỉnh cho nhiều so sánh.
+* **Gộp token.** Khi đều bỏ token ngữ điệu, `temporal_concat` đạt Macro-F1 0,307, so với 0,293 của `temporal` và 0,282 của `grid`. Giả thuyết cần kiểm tra tiếp là việc nối các dải tần giữ được thông tin mà phép lấy trung bình làm mất.
+* **Chọn chỉ số.** HistGradientBoosting có accuracy cao nhất (40,6%). TimeXer-DINOv3 có Macro-F1 cao nhất trong bảng (0,335 so với 0,328 của HistGradientBoosting). Macro-F1 cho mỗi nhóm tuổi trọng số bằng nhau. Nhóm 65+ có 56 mẫu nhưng chỉ 5 mẫu được phân loại đúng.
+* **Tiếng Việt.** Có 176/361 bản ghi đúng (48,8%) từ 17 người nói. Nhóm 50–64 chỉ có một người, 65+ không có bản ghi. Tiếng Anh có 313/894 bản ghi đúng (35,0%) từ 437 người. Khác biệt thành phần nhóm tuổi và số bản ghi mỗi người hạn chế việc so sánh hai ngôn ngữ.
+* **Độ tin cậy.** Điểm softmax cao nhất trung bình 55,2% trong khi tỷ lệ đúng là 39,0%. Mức 75,5% bao gồm cả trường hợp lệch một nhóm. Bộ lọc ngưỡng trên giao diện dùng để khảo sát, chưa phải quy tắc ra quyết định đã hiệu chỉnh.
+* **Giới hạn nhãn.** Dữ liệu Common Voice gắn nhãn theo thập niên. Ánh xạ `teens` vào dưới 18 và `sixties` vào 50–64 là xấp xỉ. Không sử dụng sản phẩm để xác minh tuổi.
+
+![Bảng thực nghiệm theo người nói và ngôn ngữ](reports/figures/app_evaluation.png)
 
 **Tái lập**
 
@@ -271,10 +281,10 @@ python scripts/08_build_report.py
 * **Backend** `app/backend/main.py` (FastAPI): `POST /api/predict` (file + nguồn mic/upload + thời điểm ghi) →
   tiền xử lý y hệt lúc train → TimeXer‑DINOv3 (ONNX Runtime; fallback PyTorch) → xác suất 5 nhóm; `GET /api/history`
   (SQLite); `POST /api/collect` + `GET /collect` (thu thập dữ liệu private); `GET /api/model`, `GET /api/health`.
-* **Frontend** `app/frontend/` (HTML/CSS/JS thuần, theo bản thiết kế): sidebar TimeXer AI, tab *Ghi âm trực tiếp* /
-  *Tải lên file*, waveform + player, nút *Dự đoán độ tuổi*, thẻ *Kết quả dự đoán* (nhóm tuổi, độ tin cậy, thanh xác
-  suất 5 nhóm), bảng *Lịch sử dự đoán*. Trình duyệt tự giải mã mọi định dạng → WAV 16 kHz trước khi gửi (không cần
-  ffmpeg phía server).
+* **Phân tích bản ghi.** Trang dự đoán chuyển tệp hoặc thu âm về WAV mono 16 kHz. API từ chối bản ghi ngắn hơn 0,8 giây hoặc có ít hơn 20 khung 20 ms đạt độ lệch chuẩn biên độ 0,001. Đây là kiểm tra tín hiệu, không bảo đảm âm thanh chứa tiếng nói.
+* **Độ nhạy.** Truyền `explain=true` để nhận phổ log-Mel và phép đo che từng giây. Mỗi lần thay một vùng bằng trung bình theo thời gian của từng dải Mel. Đo mức giảm điểm của nhóm ban đầu bằng điểm phần trăm. Với mô hình có token ngữ điệu, thêm một lượt thay 51 thống kê bằng trung bình tập huấn luyện. API mặc định tắt phân tích, giao diện mặc định bật. Các phép thử không làm thay đổi kết quả gốc.
+* **Lịch sử.** Tên tệp, điểm và đặc trưng tóm tắt lưu trong SQLite theo cookie trình duyệt có hạn 30 ngày. Hết hạn cookie không tự xóa dữ liệu trên máy chủ. Bản ghi lịch sử cũ chưa có mã trình duyệt vẫn nằm trong cơ sở dữ liệu nhưng không hiển thị. Ảnh phổ và âm thanh dự đoán không được ghi vào lịch sử.
+* **Thu thập.** Trang `/collect` giữ cùng mã cho các lượt thu của một người trong trang hiện tại. Khi thu tiếp sau khi tải lại, nhập lại mã đó. Khi đổi người, bấm nút đổi người nói. API kiểm tra đồng ý chia sẻ, tuổi, nhóm tuổi và tín hiệu WAV trước khi lưu. Không đưa bản ghi riêng tư lên Kaggle công khai nếu chỉ được đồng ý dùng để huấn luyện.
 * **Model đã xuất** (`python scripts/07_export_model.py`): `app/model/timexer_dinov3.onnx` (toàn pipeline
   mel + exog + prosody → logits, sai lệch so với PyTorch 2.6e‑5), `timexer_dinov3_head.pt`, `model_card.json`
   (kèm mean/std chuẩn hoá prosody để backend tái tạo đúng đầu vào).
@@ -292,13 +302,13 @@ uvicorn app.backend.main:app --host 0.0.0.0 --port 7860      # http://localhost:
 docker build -f app/Dockerfile -t timexer-ai . && docker run -p 7860:7860 timexer-ai
 ```
 
-**Deploy đang chạy:** https://clean-interface-paste-bills.trycloudflare.com (`/api/health` trả model ONNX đã load). Link này đi qua máy đang bật app; tắt máy thì mất. Image public để chạy ở máy khác: `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`. Cấu hình host cố định (Render Free, Hugging Face Docker) nằm ở [`app/README_DEPLOY.md`](app/README_DEPLOY.md) và `render.yaml`.
+**Triển khai.** Để trình diễn đúng phiên bản trên nhánh này, chạy từ mã nguồn hoặc tự build Docker. Đường dẫn tunnel cũ chỉ hoạt động khi máy chủ tương ứng còn bật. Image public để chạy ở máy khác: `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`. Cấu hình host cố định (Render Free, Hugging Face Docker) nằm ở [`app/README_DEPLOY.md`](app/README_DEPLOY.md) và `render.yaml`.
 
 ---
 
 ## 7. CI/CD và image Docker Hub
 
-* **CI** (`.github/workflows/ci.yml`, mỗi push/PR lên `main`): chạy `python -m pytest tests/test_loss.py` (đối chiếu \(\mathcal{L}\) với công thức §1) và `docker build` image inference, không push.
+* **CI** (`.github/workflows/ci.yml`, mỗi push/PR lên `main`): chạy `python -m pytest tests -q` để kiểm tra loss, API ONNX, dữ liệu đóng góp, lịch sử và kết quả thực nghiệm, sau đó kiểm tra build Docker.
 * **CD — GHCR** (`.github/workflows/ghcr.yml`): image **public** `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`. Kéo không cần đăng nhập.
 * **CD — Docker Hub** (`.github/workflows/dockerhub.yml`): bản sao trên Docker Hub chạy khi repo có secret `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN`.
 
@@ -313,7 +323,7 @@ docker run -p 7860:7860 ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest
 * Kaggle dataset: https://www.kaggle.com/datasets/sangvuxuan/voice-age-timexer-dinov3-vi
 * Kaggle notebook: https://www.kaggle.com/code/sangvuxuan/notebookd2bdfc5ac9
 * Image public: `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`
-* Demo: https://clean-interface-paste-bills.trycloudflare.com
+* Demo trên máy sau khi khởi động ứng dụng tại [localhost](http://127.0.0.1:7860/).
 
 ---
 

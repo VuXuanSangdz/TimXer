@@ -14,6 +14,7 @@
     <p class="brand-sub">Thu thập dữ liệu private</p>
     <nav class="nav">
       <a href="/" class="nav-item"><span class="ico">⌂</span>Trang chủ</a>
+      <a href="/static/evaluation.html" class="nav-item"><span class="ico">▥</span>Thực nghiệm</a>
       <a href="/collect" class="nav-item active"><span class="ico">⇪</span>Đóng góp dữ liệu</a>
     </nav>
     <div class="sidebar-foot">
@@ -51,8 +52,10 @@
           <label>Ngôn ngữ<select name="locale"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="other">Khác</option></select></label>
           <label>Thiết bị<select name="device"><option>phone</option><option>laptop</option><option>headset</option><option>other</option></select></label>
           <label>Môi trường<select name="environment"><option>quiet</option><option>office</option><option>street</option><option>noisy</option></select></label>
-          <label class="full">Mã người nói (tuỳ chọn, để gom các bản ghi cùng người)<input name="speaker_id" placeholder="vd. sang_01" /></label>
-          <label class="consent full"><input type="checkbox" name="consent" /> Tôi đồng ý chia sẻ bản ghi này để huấn luyện mô hình (ẩn danh).</label>
+          <label class="full">Mã người nói<input name="speaker_id" required maxlength="48" autocomplete="off" />
+            Dùng cùng một mã cho mỗi người, kể cả khi mở lại trang. Tránh nhập tên thật.</label>
+          <button id="new-speaker" class="ghost-btn full" type="button">Đổi người nói và xóa biểu mẫu</button>
+          <label class="consent full"><input type="checkbox" name="consent" /> Tôi đồng ý cho lưu bản ghi và các thông tin đã nhập để huấn luyện mô hình.</label>
           <button class="primary-btn full" id="btn-submit" type="submit" disabled>⇪ Gửi bản ghi</button>
         </form>
         <p class="success" id="ok" hidden></p>
@@ -72,6 +75,32 @@
   const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
   const showError = m => { $('#error').textContent = m; $('#error').hidden = false; $('#ok').hidden = true; };
   const hideMsg = () => { $('#error').hidden = true; $('#ok').hidden = true; };
+  const newId = () => 'spk_' + Array.from(crypto.getRandomValues(new Uint8Array(8)),
+    x => x.toString(16).padStart(2, '0')).join('');
+  const speaker = $('input[name=speaker_id]');
+  speaker.value = newId();
+  function clearRecording() {
+    current = null;
+    if (audioEl) {
+      audioEl.ontimeupdate = audioEl.onended = audioEl.onpause = null;
+      audioEl.pause();
+      URL.revokeObjectURL(audioEl.src);
+      audioEl = null;
+    }
+    $('#file-input').value = '';
+    $('#btn-play').disabled = $('#btn-submit').disabled = true;
+    $('#btn-play').textContent = '▶';
+    AudioUtils.drawWaveform($('#wave'), null);
+    $('#time').textContent = '0:00 / 0:00';
+  }
+  $('#new-speaker').onclick = () => {
+    if (current && !confirm('Bỏ bản ghi chưa gửi để đổi người nói?')) return;
+    clearRecording();
+    $('#form').reset();
+    speaker.value = newId();
+    $('#mic-title').textContent = 'Nhấn để bắt đầu ghi âm';
+    hideMsg();
+  };
   const fmtDetail = d => {
     if (!d) return 'lỗi không rõ';
     if (typeof d === 'string') return d;
@@ -98,12 +127,14 @@
 
   async function setAudio(blob) {
     hideMsg();
+    clearRecording();
+    $('#new-speaker').disabled = $('#btn-record').disabled = $('#file-input').disabled = true;
     let dec;
     try { dec = await AudioUtils.decodeToWav(blob); }
     catch (err) { showError('Không giải mã được âm thanh (' + (err.message || err) + '). Hãy ghi lại hoặc tải WAV/MP3/M4A.'); return false; }
+    finally { $('#new-speaker').disabled = $('#btn-record').disabled = $('#file-input').disabled = false; }
     if (dec.duration < 0.8) { showError(`Bản ghi quá ngắn (${dec.duration.toFixed(1)} s). Hãy nói 3–8 giây rồi mới dừng.`); return false; }
     current = { wav: dec.wav, pcm: dec.pcm, duration: dec.duration };
-    if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
     audioEl = new Audio(URL.createObjectURL(dec.wav));
     audioEl.ontimeupdate = () => { AudioUtils.drawWaveform($('#wave'), dec.pcm, audioEl.currentTime / dec.duration); $('#time').textContent = `${fmt(audioEl.currentTime)} / ${fmt(dec.duration)}`; };
     audioEl.onplay = () => { $('#btn-play').textContent = '⏸'; };
@@ -155,6 +186,7 @@
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onerror = e => showError('Lỗi ghi âm: ' + (e.error ? e.error.message : 'không rõ'));
     rec.onstop = async () => {
+      $('#new-speaker').disabled = $('#file-input').disabled = false;
       stream.getTracks().forEach(t => t.stop()); clearInterval(timer); stopping = false;
       $('#btn-record').classList.remove('recording'); $('#mic-title').textContent = 'Đang xử lý bản ghi…';
       if (!chunks.length) { showError('Không thu được dữ liệu — kiểm tra micro có bật và không bị tắt tiếng.'); $('#mic-title').textContent = 'Nhấn để bắt đầu ghi âm'; return; }
@@ -163,6 +195,8 @@
     };
     try { rec.start(); }  // không dùng timeslice — Safari/iOS hay ra file rỗng nếu start(250)
     catch (err) { stream.getTracks().forEach(t => t.stop()); showError('Không bắt đầu ghi được: ' + err.message); return; }
+    clearRecording();
+    $('#new-speaker').disabled = $('#file-input').disabled = true;
     t0 = Date.now(); $('#btn-record').classList.add('recording'); $('#mic-title').textContent = 'Đang ghi… nhấn để dừng';
     timer = setInterval(() => {
       $('#mic-title').textContent = `Đang ghi… ${((Date.now() - t0) / 1000).toFixed(1)} s — nhấn để dừng`;
@@ -176,6 +210,7 @@
     if (!current) { showError('Chưa có bản ghi — hãy ghi âm hoặc tải lên file trước.'); return; }
     if (!String(f.age.value || '').trim() && !f.age_group.value) { showError('Hãy nhập tuổi hoặc chọn nhóm tuổi.'); f.age.focus(); return; }
     if (!f.consent.checked) { showError('Hãy tích ô đồng ý chia sẻ bản ghi.'); return; }
+    if (!speaker.value.trim()) { showError('Vui lòng nhập mã người nói.'); return; }
     const fd = new FormData();
     fd.append('file', current.wav, 'recording.wav');
     if (f.age.value) fd.append('age', String(f.age.value).trim());
@@ -188,17 +223,23 @@
     fd.append('sentence', $('#sentence').textContent);
     fd.append('consent', 'true');
     const btn = $('#btn-submit'); btn.disabled = true; btn.textContent = 'Đang gửi…';
+    $('#new-speaker').disabled = $('#file-input').disabled = $('#btn-record').disabled = true;
     const dur = current.duration;
     try {
       const r = await fetch('/api/collect', { method: 'POST', body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { showError(`Không gửi được (${r.status}): ${fmtDetail(j.detail)}`); return; }
       $('#ok').textContent = `Cảm ơn! Đã lưu ${j.clip_id} (nhóm ${j.age_group}, ${dur.toFixed(1)} s). Có thể ghi tiếp.`; $('#ok').hidden = false;
-      current = null; $('#btn-play').disabled = true; AudioUtils.drawWaveform($('#wave'), null); $('#time').textContent = '0:00 / 0:00';
+      if (j.warnings?.length) $('#ok').textContent += ' ' + j.warnings.join(' ');
+      clearRecording();
+      f.consent.checked = false;
       $('#mic-title').textContent = 'Nhấn để ghi bản tiếp theo'; si = (si + 1) % SENTENCES.length; $('#sentence').textContent = SENTENCES[si];
       loadStats();
     } catch (err) { showError('Không kết nối được máy chủ: ' + err.message); }
-    finally { btn.textContent = '⇪ Gửi bản ghi'; btn.disabled = !current; }
+    finally {
+      btn.textContent = '⇪ Gửi bản ghi'; btn.disabled = !current;
+      $('#new-speaker').disabled = $('#file-input').disabled = $('#btn-record').disabled = false;
+    }
   };
   async function loadStats() { try { const s = await (await fetch('/api/collect/stats')).json(); $('#stats').innerHTML = `<span class="chip">Tổng: ${s.total}</span>` + Object.entries(s.by_group).map(([g, n]) => `<span class="chip">${g}: ${n}</span>`).join(''); } catch (_) {} }
   AudioUtils.drawWaveform($('#wave'), null); loadStats();
