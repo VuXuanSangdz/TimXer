@@ -314,18 +314,19 @@ pip install -r app/requirements-deploy.txt
 uvicorn app.backend.main:app --host 0.0.0.0 --port 7860      # http://localhost:7860
 
 # Docker
-docker build -f app/Dockerfile -t timexer-ai . && docker run -p 7860:7860 timexer-ai
+docker build -t timexer-ai .
+docker run --rm -p 127.0.0.1:7860:7860 timexer-ai
 ```
 
-**Triển khai.** Để trình diễn đúng phiên bản trên nhánh này, chạy từ mã nguồn hoặc tự build Docker. Đường dẫn tunnel cũ chỉ hoạt động khi máy chủ tương ứng còn bật. Image public để chạy ở máy khác: `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`. Cấu hình host cố định (Render Free, Hugging Face Docker) nằm ở [`app/README_DEPLOY.md`](app/README_DEPLOY.md) và `render.yaml`.
+**Triển khai** · Dùng Dockerfile ở thư mục gốc để chạy V2 với CAM++ và tổng đài tiếng Việt trên CPU. Xem [hướng dẫn Docker và CI/CD](app/README_DEPLOY.md) để chạy đúng phiên bản hoặc tải image đã kiểm thử.
 
 ---
 
 ## 7. CI/CD và image Docker Hub
 
-* **CI** (`.github/workflows/ci.yml`, mỗi push/PR lên `main`): chạy `python -m pytest tests -q` để kiểm tra loss, API ONNX, dữ liệu đóng góp, lịch sử và kết quả thực nghiệm, sau đó kiểm tra build Docker.
-* **CD — GHCR** (`.github/workflows/ghcr.yml`): image **public** `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`. Kéo không cần đăng nhập.
-* **CD — Docker Hub** (`.github/workflows/dockerhub.yml`): bản sao trên Docker Hub chạy khi repo có secret `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN`.
+* [CI](.github/workflows/ci.yml) kiểm tra Python và JavaScript, build image Linux/AMD64, chạy thử API tuổi, đọc tiếng Việt, nhận dạng lời nói và tư vấn hóa đơn. Mọi bản ghi đầu vào của bài thử container đều được tạo bằng TTS. CI dùng trọng số đã học, không huấn luyện lại khi push.
+* [CD — Docker Hub](.github/workflows/dockerhub.yml) gọi lại CI khi push lên `main` hoặc chạy thủ công. Sau khi cả hai job đạt, CD nạp bản image đã thử, so khớp ID và đẩy theo mã commit. Chỉ cập nhật `latest` trên `main` hoặc khi chọn rõ tùy chọn này. Bước cuối thử kéo lại không dùng tài khoản.
+* [CD — GHCR](.github/workflows/ghcr.yml) nhận cùng image đã kiểm thử khi push lên `main`. Bản GHCR hiện có có thể khác phiên bản trên nhánh thử nghiệm. Xem [cách thiết lập hai secret và kiểm tra image công khai](app/README_DEPLOY.md#docker-hub).
 
 ```bash
 docker pull ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest

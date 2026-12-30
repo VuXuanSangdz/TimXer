@@ -2,6 +2,47 @@
 
 Ứng dụng là một container Docker duy nhất (FastAPI + UI tĩnh + ONNX Runtime), cổng **7860**.
 
+## Docker Hub
+
+[Workflow phát hành](../.github/workflows/dockerhub.yml) chạy khi push lên `main` sau khi tích hợp các thay đổi này, hoặc khi chọn **Run workflow** trên nhánh chứa workflow mới. [CI](../.github/workflows/ci.yml) cũng chạy riêng cho pull request và các nhánh khác. Pull request chỉ được build và kiểm thử.
+
+### Thiết lập một lần
+
+1. Trong [Docker Hub](https://hub.docker.com/repositories), tạo kho `timexer-dinov3-voice-age` trong tài khoản cá nhân và đặt [quyền truy cập Public](https://docs.docker.com/docker-hub/repos/manage/access/).
+2. Tạo [personal access token](https://docs.docker.com/security/access-tokens/) có quyền **Read & Write**. Trong [GitHub Actions Secrets](https://github.com/VuXuanSangdz/TimXer/settings/secrets/actions), tạo hai repository secret. `DOCKERHUB_USERNAME` chứa Docker ID viết thường, `DOCKERHUB_TOKEN` chứa token. Giữ token ngoài mã nguồn, lệnh shell và nhật ký.
+3. Vào [CD — Docker Hub](https://github.com/VuXuanSangdz/TimXer/actions/workflows/dockerhub.yml), chọn **Run workflow** và nhánh cần phát hành. Trên nhánh thử nghiệm, mặc định chỉ gắn thẻ SHA. Đánh dấu tùy chọn `latest` nếu muốn cập nhật thẻ dùng chung. Có thể chạy tương đương bằng GitHub CLI từ thư mục dự án.
+
+```bash
+gh workflow run dockerhub.yml --ref feat/voice-age-experiments -f latest=true
+```
+
+### Bản phát hành được kiểm tra thế nào?
+
+* Hai job chạy song song. Một job kiểm thử JavaScript và Python với trọng số thật. Job còn lại build Dockerfile gốc cho Linux/AMD64, khởi động ứng dụng bằng người dùng không có quyền root và chạy [bài thử container](../scripts/smoke_container.py).
+* Bài thử xác nhận mô hình ONNX V2, năm nhóm tuổi và giao diện cuộc gọi. Hệ thống tự đọc một câu hỏi về hóa đơn, dự đoán nhóm tuổi từ WAV, chép lời và kiểm tra ý định tư vấn. Đây là kiểm tra chức năng. Độ chính xác phân loại cần đánh giá riêng trên dữ liệu có nhãn.
+* Khi cả hai job đạt, CD nạp image từ artifact của chính lượt chạy và đối chiếu ID trước khi đăng nhập. CD đẩy thẻ SHA trước, sau đó mới cập nhật `latest` khi được chọn hoặc khi chạy trên `main`. Với từng thẻ, CD thử kéo lại bằng cấu hình Docker trống và so khớp ID. Kiểm tra dòng `Public pull verified` trong Summary để xác nhận. Lỗi ở bước này có thể xảy ra sau khi đã đẩy thẻ.
+* Trên `main`, job GHCR nhận cùng artifact và hoạt động độc lập với thông tin đăng nhập Docker Hub. Để quay lại phiên bản trước, thay `latest` bằng SHA đầy đủ của lần phát hành đã đạt.
+
+### Chạy bản đã phát hành
+
+Thay `DOCKER_ID` bằng tên tài khoản Docker Hub. Đổi cổng phía máy chủ thành `7861` nếu ứng dụng cục bộ đang dùng `7860`.
+
+```bash
+docker pull DOCKER_ID/timexer-dinov3-voice-age:latest
+docker run --rm -p 127.0.0.1:7861:7860 DOCKER_ID/timexer-dinov3-voice-age:latest
+```
+
+Mở [tổng đài](http://127.0.0.1:7861/call) hoặc [trạng thái](http://127.0.0.1:7861/api/health). Nếu có mã nguồn, chạy `python scripts/smoke_container.py http://127.0.0.1:7861` trong cửa sổ khác. Khi dùng `--rm` và không gắn volume, dữ liệu phiên trong container bị xóa khi dừng.
+
+### Chạy từ artifact khi chưa kết nối Docker Hub
+
+Trong **Actions → CI → Summary → Artifacts**, tải `timexer-<SHA>` của lượt chạy thành công trên nhánh và giải nén ZIP. Artifact lưu một ngày. Trong thư mục đã giải nén, thay `COMMIT_SHA` bằng mã đầy đủ trong thông báo của `docker load`.
+
+```bash
+docker load -i timexer.tar.gz
+docker run --rm -p 127.0.0.1:7861:7860 timexer:COMMIT_SHA
+```
+
 ## Bộ phân loại V2
 
 Hai Dockerfile mặc định dựng mô hình mới bằng `app/setup_age.py` từ ONNX V1, đầu phân loại đã học và bộ trích xuất CAM++ tải khi build. Có thể đặt `--build-arg WITH_AGE_V2=0` để dùng V1. Dùng `/api/model` để kiểm tra trường `run_name`. Xem [kết quả và giới hạn](../reports/HUAN_LUYEN_V2.md).
@@ -52,7 +93,7 @@ pinned: false
 
 ## B. Render Docker Free (khuyến nghị nếu không dùng HF)
 
-Image gốc repo (`Dockerfile`) chỉ cài ONNX Runtime (không PyTorch) cho vừa gói Free **512 MB RAM**.
+Image gốc repo (`Dockerfile`) dùng ONNX Runtime trên CPU. Hãy đo RAM khi dùng cả giọng nói và dự đoán tuổi trước khi chọn gói máy chủ.
 
 1. Đưa repo lên GitHub (kèm `app/model/timexer_dinov3.onnx`).
 2. https://dashboard.render.com → **New → Blueprint** (đọc `render.yaml`)  
@@ -73,8 +114,8 @@ Giới hạn Free: ngủ sau 15 phút không ai vào, lần mở sau ~1 phút; h
 ## C. VPS / máy nội bộ
 
 ```bash
-docker build -f app/Dockerfile -t timexer-ai .
-docker run -d --name timexer-ai -p 7860:7860 -v $PWD/app_data:/tmp/app_data -v $PWD/private_raw:/tmp/private_raw timexer-ai
+docker build -t timexer-ai .
+docker run -d --name timexer-ai -p 127.0.0.1:7860:7860 -v timexer-app-data:/tmp/app_data -v timexer-private-raw:/tmp/private_raw timexer-ai
 ```
 
 Biến môi trường: `APP_DATA_DIR` (SQLite lịch sử), `PRIVATE_RAW_DIR` (bản ghi đóng góp), `HF_HOME` (cache timm).
