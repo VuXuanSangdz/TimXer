@@ -1,5 +1,6 @@
 """Attach the trained ensemble to the frozen TimeXer ONNX graph. No runtime downloads."""
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 import sys
@@ -56,8 +57,12 @@ def build(base: Path, head: Path, out: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=MODEL)
+    parser.add_argument("--v3", action="store_true", help="Also install WeSpeaker to try the V3 experiment")
     args = parser.parse_args()
     folder = args.directory
+    report = folder / "age_v3_comparison.json"
+    if args.v3 or (report.is_file() and json.loads(report.read_text(encoding="utf8"))["promote"]):
+        download(folder / "resnet34.onnx", resnet=True)
     download(folder / "campplus.onnx")
     build(MODEL / "timexer_dinov3.onnx", folder / "age_head_v2.npz", folder / "timexer_age_v2.onnx")
     print("TimeXer-DINOv3 + CAM++ ready. Restart the local server.")

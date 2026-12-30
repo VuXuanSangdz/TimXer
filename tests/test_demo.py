@@ -103,9 +103,10 @@ def test_evaluation_matches_runs():
     data = module["build"]()
     assert json.loads(module["OUTPUT"].read_text(encoding="utf-8")) == data
     for model in data["models"]:
-        if model["run"] in ("age_v2", "age_v1_onnx"):
-            refit = json.loads((ROOT / "app/model/age_v2_comparison.json").read_text(encoding="utf-8"))
-            key = "refit" if model["run"] == "age_v2" else "baseline"
+        if model["run"] in ("age_v2", "age_v1_onnx", "age_v3"):
+            report = "age_v3_comparison.json" if model["run"] == "age_v3" else "age_v2_comparison.json"
+            refit = json.loads((ROOT / "app/model" / report).read_text(encoding="utf-8"))
+            key = "baseline" if model["run"] == "age_v1_onnx" else "refit"
             for lang, subset in [("all", "test"), ("vi", "vi"), ("en", "en")]:
                 assert model["slices"][lang]["matrix"] == refit[subset][key]["confusion"]
                 assert model["slices"][lang]["accuracy"] == pytest.approx(refit[subset][key]["accuracy"])

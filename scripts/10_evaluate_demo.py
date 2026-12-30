@@ -90,7 +90,9 @@ def build():
     speaker = np.array([k[1] for k in keys])
     y = np.array([GROUPS.index(k[2]) for k in keys])
     locale = np.array([k[3] for k in keys])
-    refit = ROOT / "checkpoints/age_v2/demo_aggregate.json"
+    refit = ROOT / "checkpoints/age_v3/demo_aggregate.json"
+    if not refit.exists():
+        refit = ROOT / "checkpoints/age_v2/demo_aggregate.json"
     if refit.exists():
         report = json.loads(refit.read_text(encoding="utf-8"))
         intervals, models = report["intervals"], report["models"]

@@ -33,7 +33,7 @@ def compare(labels, old, new, speakers):
             "paired": bootstrap(labels, old, new, speakers)}
 
 
-def dashboard(folder, test, new, old):
+def dashboard(folder, test, new, old, *, transfer=None, promote=False):
     """Save aggregates only. Align all predictions by clip before paired resampling."""
     demo = runpy.run_path(str(ROOT / "scripts/10_evaluate_demo.py"))
     order = np.argsort(test.clip_id.to_numpy())
@@ -42,8 +42,11 @@ def dashboard(folder, test, new, old):
     speaker = rows.speaker_id.to_numpy()
     truth = rows.label.to_numpy()
     models, predictions = [], []
-    for name, key, raw in [("V2 · DINOv3 + CAM++", "age_v2", new),
-                           ("V1 · DINOv3 (ONNX)", "age_v1_onnx", old)]:
+    models_to_score = [("V2 · DINOv3 + CAM++", "age_v2", new),
+                       ("V1 · DINOv3 (ONNX)", "age_v1_onnx", old)]
+    if transfer is not None:
+        models_to_score.insert(0 if promote else 1, ("V3 · V2 + WeSpeaker", "age_v3", transfer))
+    for name, key, raw in models_to_score:
         probs = softmax(raw[order], axis=1)
         pred, conf = probs.argmax(1), probs.max(1)
         slices = {}
@@ -58,7 +61,7 @@ def dashboard(folder, test, new, old):
             raise ValueError(f"Mismatched test split for {run}")
         predictions.append(pred)
     ci = demo["paired_intervals"](truth, predictions, speaker)
-    data = {"models": models, "intervals": dict(zip(["age_v2", "age_v1_onnx", *demo["RUNS"]], ci))}
+    data = {"models": models, "intervals": dict(zip([m["run"] for m in models] + list(demo["RUNS"]), ci))}
     (folder / "demo_aggregate.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

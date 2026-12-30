@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import socket
 import sys
 import threading
@@ -25,7 +26,10 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--call", action="store_true", help="Open the simulated call center")
     parser.add_argument("--port", type=int, default=7860)
+    parser.add_argument("--age-model", choices=("auto", "v2", "v3"), help="Override the default age model")
     args = parser.parse_args()
+    if args.age_model:
+        os.environ["TIMEXER_AGE_VERSION"] = args.age_model
     host = "127.0.0.1"
     with socket.socket() as sock:
         sock.bind((host, args.port))

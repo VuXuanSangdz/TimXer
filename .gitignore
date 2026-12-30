@@ -12,6 +12,13 @@ app/data/
 app/certs/
 app/model/speech/
 app/model/campplus.onnx
+app/model/resnet34.onnx
+**/new_v3.npz
+**/reference_v2.npz
+**/resnet_features.npz
+**/voice_features.npz
+**/timexer_features.npz
+**/new_speech/
 app/model/timexer_age_v2.onnx
 app/model/*.tmp
 kaggle_working/

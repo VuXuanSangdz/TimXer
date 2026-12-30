@@ -8,6 +8,7 @@ nếu không có thì dựng model PyTorch (backbone DINOv3 từ timm + trọng 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from datetime import datetime
@@ -60,7 +61,7 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 
 
 class VoiceAgePredictor:
-    def __init__(self, model_dir: Path = MODEL_DIR, checkpoint: Path | None = None):
+    def __init__(self, model_dir: Path = MODEL_DIR, checkpoint: Path | None = None, *, version=None):
         self.model_dir = Path(model_dir)
         self.backend = None
         self.info: dict = {}
@@ -75,6 +76,10 @@ class VoiceAgePredictor:
             if self.info.get("prosody"):
                 self._set_prosody(self.info["prosody"]["cols"], self.info["prosody"]["mean"], self.info["prosody"]["std"])
         self.voice = None
+        self.fusion = self.resnet = None
+        version = version or os.getenv("TIMEXER_AGE_VERSION", "auto")
+        if version not in ("auto", "v2", "v3"):
+            raise ValueError("Expected auto, v2 or v3 for TIMEXER_AGE_VERSION")
         enhanced = self.model_dir / "timexer_age_v2.onnx"
         comparison = self.model_dir / "age_v2_comparison.json"
         cam = self.model_dir / "campplus.onnx"
@@ -86,6 +91,20 @@ class VoiceAgePredictor:
             self._init_onnx(enhanced)
             if self.sess.get_modelmeta().custom_metadata_map.get("head_sha256") != report["head_sha256"]:
                 raise RuntimeError("Age graph and evaluation are from different runs. Rebuild with app/setup_age.py.")
+            v3 = self.model_dir / "age_v3_comparison.json"
+            extra = self.model_dir / "resnet34.onnx"
+            head = self.model_dir / "age_head_v3.npz"
+            if version != "v2" and v3.is_file() and extra.is_file() and head.is_file():
+                from src.models.age_fusion import AgeFusion
+
+                latest = json.loads(v3.read_text(encoding="utf8"))
+                if version == "v3" or latest["promote"]:
+                    self.fusion = AgeFusion(head, report["head_sha256"])
+                    if latest["head_sha256"] != self.fusion.sha256 or latest["v2_sha256"] != report["head_sha256"]:
+                        raise RuntimeError("V3 evaluation and weights do not match")
+                    self.resnet = VoiceFeatures(extra, resnet=True)
+                    report = latest
+                    report["n_train"] = report["data"]["original_train"] + report["data"]["cv22"]
             tested = report["test"]["refit"]
             self.info.pop("best_epoch", None)
             self.info.update({
@@ -100,6 +119,18 @@ class VoiceAgePredictor:
                     "accuracy", "balanced_accuracy", "macro_f1", "ordinal_mae", "within_one", "per_class_f1"
                 )},
             })
+            if self.fusion is not None:
+                self.info.update({
+                    "run_name": "TimeXer-DINOv3 + CAM++ + WeSpeaker v3",
+                    "architecture": "Frozen V2 and WeSpeaker ResNet34-LM, four heads trained with ordinal LSVSC supervision",
+                    "n_auxiliary": report["data"]["lsv"], "fusion_file": head.name,
+                    "trainable_params": 4 * (449 * 192 + 193 * 9),
+                    "experimental": not report["promote"],
+                })
+            elif version == "v3":
+                raise RuntimeError("Missing V3 files. Run python app/setup_age.py --v3")
+        elif version != "auto":
+            raise RuntimeError("Requested age model needs the V2 graph. Run python app/setup_age.py")
         elif onnx_path.exists():
             self._init_onnx(onnx_path)
         else:
@@ -182,6 +213,8 @@ class VoiceAgePredictor:
         prosody = self._prosody_vector(feats.scalars)  # [1,51] hoặc None
         # Compute CAM++ once per clip, keep it fixed for the spectral ablation.
         voice = self.voice(y)[None] if self.voice is not None else None
+        if self.resnet is not None:
+            voice = np.column_stack([voice, self.resnet(y)[None]])
         probs = softmax(self._run(mel, x_ex, prosody, voice))
         k = int(probs.argmax())
         result = {
@@ -242,8 +275,11 @@ class VoiceAgePredictor:
             if "voice" in self.in_names:
                 if voice is None:
                     raise RuntimeError("Missing voice features for V2")
-                feed["voice"] = voice
-                return self.sess.run(["age_logits"], feed)[0][0]
+                feed["voice"] = voice[:, :192]
+                logits = self.sess.run(["age_logits"], feed)[0]
+                if self.fusion is not None:
+                    logits = self.fusion(logits, voice)
+                return logits[0]
             return self.sess.run(None, feed)[0][0]
         import torch
 

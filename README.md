@@ -2,7 +2,9 @@
 
 **Bản demo cho buổi báo cáo** · [6 API tổng đài](reports/TONG_DAI.md) · [Bộ Postman](reports/TimeXer.postman_collection.json) · [Kịch bản 5 phút và câu hỏi phản biện](reports/BAO_CAO.md) · [Ảnh trang thực nghiệm](reports/figures/app_evaluation.png)
 
-**Bản mới V2** đạt **53,31%** đúng nhóm, so với **38,88%** khi chạy lại V1 trên cùng 1.255 bản ghi bằng ONNX. V2 huấn luyện lại bộ phân loại, bổ sung đặc trưng CAM++ và giữ cố định DINOv3 cùng bộ mã hóa TimeXer. [Kết quả, giới hạn và cách huấn luyện lại](reports/HUAN_LUYEN_V2.md).
+**Bản mặc định V2** đạt **53,31%** đúng nhóm, so với **38,88%** khi chạy lại V1 trên cùng 1.255 bản ghi bằng ONNX. V2 huấn luyện lại bộ phân loại, bổ sung đặc trưng CAM++ và giữ cố định DINOv3 cùng bộ mã hóa TimeXer. [Kết quả V2](reports/HUAN_LUYEN_V2.md).
+
+**Thử nghiệm V3** bổ sung 1.233 đoạn tiếng Việt từ Common Voice 22 và LSVSC. V3 đạt 50,52% trên tập kiểm thử và 50,14% riêng tiếng Việt. Cả hai chỉ số đều thấp hơn V2 nên ứng dụng giữ V2 mặc định. [Báo cáo, dữ liệu và cách chạy V3 riêng](reports/HUAN_LUYEN_V3.md) · [Đối chiếu theo nhóm tuổi](http://127.0.0.1:7860/static/evaluation.html#age_v3-vi).
 
 Chạy từ thư mục gốc bằng Python 3.11 trong môi trường ảo. Bản V1 có sẵn để dự phòng. Lệnh `setup_age.py` tải thêm khoảng 28 MB, kiểm tra trọng số CAM++ và tạo mô hình V2.
 

@@ -36,7 +36,7 @@ def test_head_and_report():
 
 @pytest.mark.skipif(not (MODEL / "timexer_age_v2.onnx").is_file(), reason="Run python app/setup_age.py")
 def test_serving_preserves_old_logits():
-    enhanced = VoiceAgePredictor()
+    enhanced = VoiceAgePredictor(version="v2")
     assert enhanced.voice is not None
     assert enhanced.info["model_file"] == "timexer_age_v2.onnx"
     import onnxruntime as ort

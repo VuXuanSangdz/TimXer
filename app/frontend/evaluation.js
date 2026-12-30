@@ -43,7 +43,9 @@
     const [lo, hi] = data.models[ref].delta_ci;
     const comparison = data.models[0].name + ' so với ' + data.models[ref].name + ' có chênh lệch Macro-F1 ' +
       sign(diff) + dec(diff) + '. ';
-    set('comparison', comparison + (lang === 'vi' ? 'Chỉ có 17 người nói. V2 đúng 0/40 bản ghi nhóm 50–64. Không có mẫu 65+.' :
+    set('comparison', comparison + (lang === 'vi' ?
+      'Chỉ có 17 người nói. Mô hình đang chọn đúng ' + s.matrix[3][3] + '/' + sum(s.matrix[3]) +
+      ' bản ghi nhóm 50–64, tất cả từ một người. Chưa có mẫu 65+.' :
       lang !== 'all' ? 'Chỉ so sánh mô tả trên nhóm ngôn ngữ đã chọn.' :
       'Khoảng tin cậy 95% từ ' + dec(lo) + ' đến ' + dec(hi) + '. ' +
       (lo <= 0 && hi >= 0 ? 'Khoảng này chứa 0, nên chưa thể khẳng định có khác biệt.' :
@@ -136,6 +138,12 @@
       const response = await fetch('evaluation.json');
       if (!response.ok) throw new Error(response.status);
       data = await response.json();
+    }
+    const [run, language] = location.hash.slice(1).split('-');
+    const index = data.models.findIndex(m => m.run === run);
+    if (index >= 0) {
+      active = index;
+      if (Object.hasOwn(data.models[index].slices, language)) lang = language;
     }
     for (const key of Object.keys(data.models[0].slices).sort((a,b) =>
       Object.keys(names).indexOf(a) - Object.keys(names).indexOf(b))) {
