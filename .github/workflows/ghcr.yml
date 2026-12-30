@@ -7,6 +7,10 @@ on:
       image_id:
         type: string
         required: true
+    outputs:
+      digest:
+        description: Published GHCR manifest digest
+        value: ${{ jobs.publish.outputs.digest }}
 
 permissions:
   contents: read
@@ -23,6 +27,8 @@ jobs:
       (needs.verify.result == 'skipped' && inputs.image_id != '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -42,10 +48,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish verified image to GHCR
+        id: push
         run: |
+          set -euo pipefail
           repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/timexer-dinov3-voice-age"
           docker tag "$EXPECTED_ID" "$repo:$GITHUB_SHA"
-          docker push "$repo:$GITHUB_SHA"
+          docker push "$repo:$GITHUB_SHA" | tee "$RUNNER_TEMP/ghcr-push.log"
+          digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$RUNNER_TEMP/ghcr-push.log" | tail -1)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             docker tag "$EXPECTED_ID" "$repo:latest"
             docker push "$repo:latest"

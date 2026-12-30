@@ -298,7 +298,7 @@ docker build -f app/Dockerfile -t timexer-ai . && docker run -p 7860:7860 timexe
 
 ## 7. CI/CD và image Docker Hub
 
-* [CD — Docker Hub](.github/workflows/dockerhub.yml) gọi [CI](.github/workflows/ci.yml) cho mỗi lần push lên một nhánh. Khi các bài kiểm thử đạt, CD đăng image với thẻ SHA đầy đủ của commit đầu nhánh lên [Docker Hub](https://hub.docker.com/r/vuxuansang/timexer-dinov3-voice-age/tags) và thử kéo lại khi không đăng nhập. Chỉ nhánh `feat/voice-age-experiments` cập nhật `latest`. Pull request chỉ chạy kiểm thử và build.
+* [Phát hành Docker Hub](.github/workflows/dockerhub.yml) tự chạy khi push lên một nhánh. GitHub kiểm thử, build và đẩy image lên GHCR. Tác vụ Windows `TimXer-DockerHub-Sync` sao chép bản đã xác minh sang [Docker Hub](https://hub.docker.com/r/vuxuansang/timexer-dinov3-voice-age/tags) mỗi 5 phút khi máy đang đăng nhập. Kiểm tra trạng thái `Docker Hub / publish` trên commit. Mỗi lượt đạt có thẻ SHA riêng. Chỉ đầu nhánh `feat/voice-age-experiments` cập nhật `latest` trên Docker Hub.
 * [CD — GHCR](.github/workflows/ghcr.yml) dùng cùng image đã kiểm thử khi push lên `main`. Thẻ `latest` ở GHCR theo `main`, độc lập với `latest` trên Docker Hub.
 
 ```bash
