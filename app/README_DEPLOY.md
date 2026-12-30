@@ -4,24 +4,28 @@
 
 ## Docker Hub
 
-[Workflow phát hành](../.github/workflows/dockerhub.yml) gọi [CI](../.github/workflows/ci.yml) khi push lên bất kỳ nhánh nào có workflow này. Mỗi lượt đạt được phát hành dưới thẻ SHA đầy đủ của commit đầu nhánh. Riêng `feat/voice-age-experiments` cập nhật thêm `latest` trên Docker Hub. Khi chạy lại một commit đã cũ, workflow kiểm tra đầu nhánh để tránh hạ phiên bản `latest`. Pull request chỉ chạy CI.
+[Workflow phát hành](../.github/workflows/dockerhub.yml) tự chạy khi push lên một nhánh có cấu hình này. Pull request chỉ dùng [CI](../.github/workflows/ci.yml) để build và kiểm thử.
 
-### Thiết lập một lần
+### Chuỗi phát hành
 
-1. Trong [Docker Hub](https://hub.docker.com/repositories), tạo kho `timexer-dinov3-voice-age` trong tài khoản cá nhân và đặt [quyền truy cập Public](https://docs.docker.com/docker-hub/repos/manage/access/).
-2. Tạo [personal access token](https://docs.docker.com/security/access-tokens/) có quyền **Read & Write**. Trong [GitHub Actions Secrets](https://github.com/VuXuanSangdz/TimXer/settings/secrets/actions), tạo hai repository secret. `DOCKERHUB_USERNAME` chứa Docker ID viết thường, `DOCKERHUB_TOKEN` chứa token. Giữ token ngoài mã nguồn, lệnh shell và nhật ký.
-3. Sau khi lưu secret, push mã nguồn để tự động chạy. Khi cần chạy thủ công, vào [CD — Docker Hub](https://github.com/VuXuanSangdz/TimXer/actions/workflows/dockerhub.yml), chọn **Run workflow**. Để cập nhật cả `latest`, chọn nhánh `feat/voice-age-experiments` và đánh dấu `latest`. Lệnh GitHub CLI tương đương được ghi bên dưới.
+1. GitHub Actions chạy bộ kiểm thử phù hợp với phiên bản ứng dụng, build Dockerfile gốc cho Linux/AMD64 và khởi động container. Bản tổng đài có thêm [cuộc gọi thử](../scripts/smoke_container.py) bằng giọng tổng hợp. Kiểm thử chức năng này không đo độ chính xác dự đoán tuổi.
+2. Khi kiểm thử đạt, [GHCR](../.github/workflows/ghcr.yml) nạp đúng image đã thử, so khớp ID, gắn thẻ SHA của commit rồi đẩy bằng `GITHUB_TOKEN`. GHCR cập nhật `latest` trên `main`. GitHub lưu digest vào biên nhận `timxer-hub-…` trong Actions và đặt trạng thái `Docker Hub / publish` thành đang chờ.
+3. Trên máy Windows đã cấu hình, tác vụ `TimXer-DockerHub-Sync` chạy khi đăng nhập và mỗi 5 phút. [Script đồng bộ](../.github/scripts/Sync-DockerHub.ps1) kiểm tra kết quả các job, nguồn image, commit và digest trước khi sao chép từ GHCR sang Docker Hub. Tác vụ chỉ đọc siêu dữ liệu và dùng công cụ đã cài trên máy. Nó không thực thi mã từ commit.
+4. Docker Hub nhận thẻ SHA đầy đủ cho mỗi lần push đạt. Chỉ đầu nhánh `feat/voice-age-experiments` được cập nhật `latest`. Sau khi xác minh thẻ công khai bằng cấu hình ẩn danh, tác vụ báo thành công trên commit. Xem trạng thái `Docker Hub / publish` để xác nhận image đã đến đích.
 
-```bash
-gh workflow run dockerhub.yml --ref feat/voice-age-experiments -f latest=true
+### Vận hành trên Windows
+
+Máy cần đăng nhập Windows, có mạng, GitHub CLI đã đăng nhập với quyền đọc Actions và ghi trạng thái commit, cùng phiên Docker Hub của `vuxuansang` có quyền push. Tác vụ dùng Docker credential helper và `crane.exe` để chuyển image. Workflow không dùng `DOCKERHUB_TOKEN`. Khi máy tắt hoặc mất mạng, tác vụ xử lý tiếp khi máy sẵn sàng, trong thời gian biên nhận Actions còn được lưu. Nếu biên nhận hết hạn, chạy lại workflow của commit cần phát hành.
+
+Bản đang chạy nằm trong `%LOCALAPPDATA%\TimXer\DockerHubSync` cùng `crane.exe`, nhật ký `delivery.log` và thư mục `state` chứa biên nhận đã gửi. Kiểm tra thay đổi trước khi cập nhật bản script cài trên máy. Thay đổi trong Git không tự ghi đè script cục bộ.
+
+```powershell
+Get-ScheduledTaskInfo -TaskName TimXer-DockerHub-Sync
+Start-ScheduledTask -TaskName TimXer-DockerHub-Sync
+Get-Content "$env:LOCALAPPDATA\TimXer\DockerHubSync\delivery.log" -Tail 12
 ```
 
-### Bản phát hành được kiểm tra thế nào?
-
-* Hai job chạy song song. Một job kiểm thử JavaScript và Python với trọng số thật. Job còn lại build Dockerfile gốc cho Linux/AMD64, khởi động ứng dụng bằng người dùng không có quyền root và chạy [bài thử container](../scripts/smoke_container.py).
-* Bài thử xác nhận mô hình ONNX V2, năm nhóm tuổi và giao diện cuộc gọi. Hệ thống tự đọc một câu hỏi về hóa đơn, dự đoán nhóm tuổi từ WAV, chép lời và kiểm tra ý định tư vấn. Đây là kiểm tra chức năng. Độ chính xác phân loại cần đánh giá riêng trên dữ liệu có nhãn.
-* Khi cả hai job đạt, CD nạp image từ artifact của chính lượt chạy và đối chiếu ID trước khi đăng nhập. CD đẩy thẻ SHA trước, sau đó cập nhật `latest` nếu đúng nhánh phát hành. Với từng thẻ, CD thử kéo lại bằng cấu hình Docker trống và so khớp ID. Kiểm tra dòng `Public pull verified` trong Summary để xác nhận. Lỗi ở bước này có thể xảy ra sau khi đã đẩy thẻ.
-* Trên `main`, job GHCR nhận cùng artifact và hoạt động độc lập với thông tin đăng nhập Docker Hub. Để quay lại phiên bản trước, thay `latest` bằng SHA đầy đủ của lần phát hành đã đạt.
+Dùng `Disable-ScheduledTask -TaskName TimXer-DockerHub-Sync` để tạm dừng và `Enable-ScheduledTask -TaskName TimXer-DockerHub-Sync` để tiếp tục. Khi cần chạy lại thủ công cho bản tổng đài, dùng `gh workflow run dockerhub.yml --ref feat/voice-age-experiments -f latest=true` từ thư mục dự án.
 
 ### Chạy bản đã phát hành
 
@@ -36,7 +40,7 @@ Mở [tổng đài](http://127.0.0.1:7861/call) hoặc [trạng thái](http://12
 
 ### Chạy từ artifact khi chưa kết nối Docker Hub
 
-Trong **Actions → CD — Docker Hub → Summary → Artifacts**, tải `timexer-<SHA>` của lượt chạy thành công trên nhánh và giải nén ZIP. Artifact lưu một ngày. Trong thư mục đã giải nén, thay `COMMIT_SHA` bằng mã đầy đủ trong thông báo của `docker load`.
+Trong **Actions → CI, GHCR and Docker Hub queue → Summary → Artifacts**, tải `timexer-<SHA>` của lượt chạy thành công trên nhánh và giải nén ZIP. Artifact lưu một ngày. Trong thư mục đã giải nén, thay `COMMIT_SHA` bằng mã đầy đủ trong thông báo của `docker load`.
 
 ```bash
 docker load -i timexer.tar.gz

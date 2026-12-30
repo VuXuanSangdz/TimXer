@@ -1,4 +1,4 @@
-name: CD — Docker Hub
+name: CI, GHCR and Docker Hub queue
 
 on:
   push:
@@ -6,16 +6,14 @@ on:
   workflow_dispatch:
     inputs:
       latest:
-        description: Update latest when dispatching from feat/voice-age-experiments
+        description: Update latest if this is the current head of feat/voice-age-experiments
         type: boolean
-        required: false
         default: false
 
 permissions:
   contents: read
 
 concurrency:
-  # Distinct commits must not cancel each other, even during a burst of pushes.
   group: timexer-release-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
@@ -24,72 +22,7 @@ jobs:
     if: github.event_name != 'push' || !github.event.deleted
     uses: ./.github/workflows/ci.yml
 
-  dockerhub:
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      HUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
-      EXPECTED_ID: ${{ needs.verify.outputs.image_id }}
-      LATEST: ${{ github.ref == 'refs/heads/feat/voice-age-experiments' && (github.event_name == 'push' || inputs.latest) }}
-    steps:
-      - name: Require Docker Hub credentials
-        env:
-          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: |
-          if [[ ! "$HUB_USER" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
-            echo "::error::Missing or invalid DOCKERHUB_USERNAME in Actions repository secrets."
-            exit 1
-          fi
-          if [[ -z "$TOKEN" ]]; then
-            echo "::error::DOCKERHUB_TOKEN is missing. Set a Docker Hub read/write token at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/secrets/actions"
-            exit 1
-          fi
-      - uses: actions/download-artifact@v7
-        with:
-          name: timexer-${{ github.sha }}
-      - name: Verify the tested image before login
-        run: |
-          docker load -i timexer.tar.gz
-          test "$(docker image inspect --format '{{.Id}}' "timexer:$GITHUB_SHA")" = "$EXPECTED_ID"
-      - uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Publish and verify anonymous access
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo="$HUB_USER/timexer-dinov3-voice-age"
-          anonymous="$(mktemp -d)"
-          publish() {
-            docker tag "$EXPECTED_ID" "$repo:$1"
-            docker push "$repo:$1"
-            for delay in 1 3 6; do
-              sleep "$delay"
-              if docker --config "$anonymous" pull "$repo:$1"; then
-                test "$(docker image inspect --format '{{.Id}}' "$repo:$1")" = "$EXPECTED_ID"
-                echo "Public pull verified for tag $1, image $EXPECTED_ID" >> "$GITHUB_STEP_SUMMARY"
-                return 0
-              fi
-            done
-            echo "::error::Anonymous pull failed. Check Docker Hub visibility and pull limits."
-            return 1
-          }
-          publish "$GITHUB_SHA"
-          if [[ "$LATEST" = true ]]; then
-            # An old retry must not move latest backwards.
-            tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feat/voice-age-experiments" --jq .object.sha)
-            if [[ "$tip" == "$GITHUB_SHA" ]]; then
-              publish latest
-            else
-              echo "A newer commit is at the branch tip. Published the commit tag only." >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-
   ghcr:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
     permissions:
       contents: read
@@ -97,3 +30,38 @@ jobs:
     uses: ./.github/workflows/ghcr.yml
     with:
       image_id: ${{ needs.verify.outputs.image_id }}
+
+  queue:
+    needs: [verify, ghcr]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    env:
+      DIGEST: ${{ needs.ghcr.outputs.digest }}
+      PROMOTE: ${{ github.ref == 'refs/heads/feat/voice-age-experiments' && (github.event_name == 'push' || inputs.latest) }}
+    steps:
+      - name: Record the exact GHCR manifest for the Windows publisher
+        id: handoff
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          mode=commit
+          if [[ "$PROMOTE" = true ]]; then mode=latest; fi
+          echo "receipt=timxer-hub-$mode-${DIGEST#sha256:}" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$GITHUB_SHA" "$DIGEST" "$mode" > "$RUNNER_TEMP/receipt.txt"
+          echo "Queued $GITHUB_SHA ($DIGEST). Check the Docker Hub / publish status for actual delivery." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.handoff.outputs.receipt }}
+          path: ${{ runner.temp }}/receipt.txt
+          if-no-files-found: error
+          overwrite: true
+      - name: Report pending delivery separately from the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=pending -f context='Docker Hub / publish' \
+            -f description='Verified image queued for the Windows publisher' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
