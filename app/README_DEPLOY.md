@@ -2,6 +2,10 @@
 
 Ứng dụng là một container Docker duy nhất (FastAPI + UI tĩnh + ONNX Runtime), cổng **7860**.
 
+## Bộ phân loại V2
+
+Hai Dockerfile mặc định dựng mô hình mới bằng `app/setup_age.py` từ ONNX V1, đầu phân loại đã học và bộ trích xuất CAM++ tải khi build. Có thể đặt `--build-arg WITH_AGE_V2=0` để dùng V1. Dùng `/api/model` để kiểm tra trường `run_name`. Xem [kết quả và giới hạn](../reports/HUAN_LUYEN_V2.md).
+
 ## Tổng đài tiếng Việt
 
 Hai Dockerfile tải gói nhận dạng và tổng hợp tiếng Việt khi build bằng `app/setup_speech.py`. Cần kết nối tới GitHub Releases trong giai đoạn này. Khi chạy, mở `/call` và kiểm tra `speech_files` ở `/api/health`. Xem [hướng dẫn 6 API](../reports/TONG_DAI.md). Các mô hình nạp vào RAM khi dùng lần đầu. Với máy chủ ít RAM, đo mức sử dụng trước khi chạy nhiều người dùng. Có thể build với `--build-arg WITH_SPEECH=0` để chỉ dùng tổng đài văn bản và dự đoán tuổi. Cấu hình này không có STT và TTS.

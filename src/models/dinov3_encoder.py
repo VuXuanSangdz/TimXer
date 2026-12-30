@@ -82,12 +82,12 @@ class DINOv3Encoder(nn.Module):
         backbone: nn.Module | None = None,
     ):
         super().__init__()
-        import timm
-
         self.model_name = model_name
         self.token_mode = token_mode
         self.to_image = MelToImage(img_size)
         if backbone is None:
+            import timm
+
             backbone = timm.create_model(model_name, pretrained=pretrained, num_classes=0, img_size=img_size)
         self.backbone = backbone
         self.embed_dim = int(getattr(backbone, "embed_dim", DINOV3_MODELS.get(model_name, 384)))

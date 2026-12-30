@@ -17,6 +17,8 @@ RUN if [ "$WITH_SPEECH" = "1" ]; then python app/setup_speech.py; fi
 COPY src /code/src
 COPY configs /code/configs
 COPY app /code/app
+ARG WITH_AGE_V2=1
+RUN if [ "$WITH_AGE_V2" = "1" ]; then pip install 'onnx>=1.17,<1.21' && python app/setup_age.py; fi
 
 # HF Spaces chạy user id 1000
 RUN useradd -m -u 1000 user && chown -R user /code && mkdir -p /tmp/app_data /tmp/private_raw && chown -R user /tmp/app_data /tmp/private_raw

@@ -41,9 +41,10 @@
     const ref = active || 1;
     const diff = metrics(0).macro_f1 - metrics(ref).macro_f1;
     const [lo, hi] = data.models[ref].delta_ci;
-    const comparison = 'DINOv3 nối dải tần + ngữ điệu so với ' + data.models[ref].name + ' có chênh lệch Macro-F1 ' +
+    const comparison = data.models[0].name + ' so với ' + data.models[ref].name + ' có chênh lệch Macro-F1 ' +
       sign(diff) + dec(diff) + '. ';
-    set('comparison', comparison + (lang !== 'all' ? 'Chỉ so sánh mô tả trên nhóm ngôn ngữ đã chọn.' :
+    set('comparison', comparison + (lang === 'vi' ? 'Chỉ có 17 người nói. V2 đúng 0/40 bản ghi nhóm 50–64. Không có mẫu 65+.' :
+      lang !== 'all' ? 'Chỉ so sánh mô tả trên nhóm ngôn ngữ đã chọn.' :
       'Khoảng tin cậy 95% từ ' + dec(lo) + ' đến ' + dec(hi) + '. ' +
       (lo <= 0 && hi >= 0 ? 'Khoảng này chứa 0, nên chưa thể khẳng định có khác biệt.' :
         'Khoảng này không chứa 0. Xem cách lấy mẫu ở cuối trang.')));

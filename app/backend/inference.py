@@ -74,7 +74,33 @@ class VoiceAgePredictor:
             self.info = json.loads(meta_path.read_text(encoding="utf-8"))
             if self.info.get("prosody"):
                 self._set_prosody(self.info["prosody"]["cols"], self.info["prosody"]["mean"], self.info["prosody"]["std"])
-        if onnx_path.exists():
+        self.voice = None
+        enhanced = self.model_dir / "timexer_age_v2.onnx"
+        comparison = self.model_dir / "age_v2_comparison.json"
+        cam = self.model_dir / "campplus.onnx"
+        if enhanced.is_file() and comparison.is_file() and cam.is_file():
+            from src.models.voice_features import VoiceFeatures
+
+            report = json.loads(comparison.read_text(encoding="utf-8"))
+            self.voice = VoiceFeatures(cam)
+            self._init_onnx(enhanced)
+            if self.sess.get_modelmeta().custom_metadata_map.get("head_sha256") != report["head_sha256"]:
+                raise RuntimeError("Age graph and evaluation are from different runs. Rebuild with app/setup_age.py.")
+            tested = report["test"]["refit"]
+            self.info.pop("best_epoch", None)
+            self.info.update({
+                "run_name": "TimeXer-DINOv3 + CAM++ v2", "exported_at": report["time_utc"],
+                "architecture": "Frozen DINOv3 ViT-S/16 and TimeXer, CAM++, three refitted classification heads",
+                "onnx_inputs": self.in_names, "trainable_params": 3 * ((499 + 1) * 192 + 193 * 5),
+                "n_train": report["n_train"], "n_val": report["n_val"], "n_test": tested["n"],
+                "test_vi_accuracy": report["vi"]["refit"]["accuracy"],
+                "test_vi_speakers": report["vi"]["paired"]["speakers"],
+                "baseline_accuracy": report["test"]["baseline"]["accuracy"],
+                **{"test_" + key: tested[key] for key in (
+                    "accuracy", "balanced_accuracy", "macro_f1", "ordinal_mae", "within_one", "per_class_f1"
+                )},
+            })
+        elif onnx_path.exists():
             self._init_onnx(onnx_path)
         else:
             self._init_torch(checkpoint or self._find_checkpoint())
@@ -154,7 +180,9 @@ class VoiceAgePredictor:
         mel = feats.log_mel.astype(np.float32)[None]  # [1,128,T]
         x_ex = feats.exog.astype(np.float32).T[None]  # [1,T,13]
         prosody = self._prosody_vector(feats.scalars)  # [1,51] hoặc None
-        probs = softmax(self._run(mel, x_ex, prosody))
+        # Compute CAM++ once per clip, keep it fixed for the spectral ablation.
+        voice = self.voice(y)[None] if self.voice is not None else None
+        probs = softmax(self._run(mel, x_ex, prosody, voice))
         k = int(probs.argmax())
         result = {
             "warnings": warnings,
@@ -175,11 +203,11 @@ class VoiceAgePredictor:
             "model": self.info.get("run_name", "timexer_dinov3"),
         }
         if explain:
-            result["analysis"] = self._analyze(mel, x_ex, prosody, k, float(probs[k]))
+            result["analysis"] = self._analyze(mel, x_ex, prosody, k, float(probs[k]), voice)
         result["latency_ms"] = int((time.perf_counter() - t0) * 1000)
         return result
 
-    def _analyze(self, mel, x_ex, prosody, target, base_score):
+    def _analyze(self, mel, x_ex, prosody, target, base_score, voice=None):
         """Measure score changes for the ORIGINAL winner. Never alter the primary prediction."""
         mean_band = mel.mean(axis=2, keepdims=True)
         deltas = []
@@ -190,26 +218,32 @@ class VoiceAgePredictor:
                 stop += 1
             masked = mel.copy()
             masked[:, :, indices[0]:stop] = mean_band
-            score = softmax(self._run(masked, x_ex, prosody))[target]
+            score = softmax(self._run(masked, x_ex, prosody, voice))[target]
             deltas.append(round(100 * (base_score - float(score)), 2))
         # Quantize the display only. Keep the full precision features for inference.
         image = np.rint((np.clip(mel[0], -80, 0) + 80) * (255 / 80)).astype(np.uint8)
         analysis = {"mel": image[::-1].tolist(), "drop_pp": deltas}
         if prosody is not None:
-            neutral = softmax(self._run(mel, x_ex, np.zeros_like(prosody)))
+            neutral = softmax(self._run(mel, x_ex, np.zeros_like(prosody), voice))
             analysis["neutral_prosody"] = {
                 "pred_group": AGE_GROUPS[int(neutral.argmax())],
                 "original_group_score": float(neutral[target]),
             }
         return analysis
 
-    def _run(self, mel: np.ndarray, x_ex: np.ndarray, prosody: np.ndarray | None) -> np.ndarray:
+    def _run(self, mel: np.ndarray, x_ex: np.ndarray, prosody: np.ndarray | None,
+             voice: np.ndarray | None = None) -> np.ndarray:
         if self.backend == "onnxruntime":
             feed = {"mel": mel, "x_ex": x_ex}
             if "prosody" in self.in_names:
                 if prosody is None:
                     raise RuntimeError("Model ONNX cần đầu vào 'prosody' nhưng model_card.json thiếu thông tin chuẩn hoá.")
                 feed["prosody"] = prosody
+            if "voice" in self.in_names:
+                if voice is None:
+                    raise RuntimeError("Missing voice features for V2")
+                feed["voice"] = voice
+                return self.sess.run(["age_logits"], feed)[0][0]
             return self.sess.run(None, feed)[0][0]
         import torch
 

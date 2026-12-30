@@ -17,7 +17,9 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install pytest httpx -r app/requirements-render.txt
+          pip install pytest httpx 'onnx>=1.17,<1.21' -r app/requirements-render.txt
+      - name: Tạo đồ thị ONNX V2 từ bộ phân loại đã huấn luyện
+        run: python app/setup_age.py
       - name: Cài mô hình tiếng Việt để kiểm thử cả nhận dạng và tổng hợp giọng nói
         run: python app/setup_speech.py
       - name: Kiểm tra loss, API ONNX, tổng đài và báo cáo thực nghiệm

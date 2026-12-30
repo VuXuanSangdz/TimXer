@@ -2,10 +2,13 @@
 
 **Bản demo cho buổi báo cáo** · [6 API tổng đài](reports/TONG_DAI.md) · [Bộ Postman](reports/TimeXer.postman_collection.json) · [Kịch bản 5 phút và câu hỏi phản biện](reports/BAO_CAO.md) · [Ảnh trang thực nghiệm](reports/figures/app_evaluation.png)
 
-Chạy từ thư mục gốc bằng Python 3.11 trong môi trường ảo. Mô hình ONNX đã có sẵn.
+**Bản mới V2** đạt **53,31%** đúng nhóm, so với **38,88%** khi chạy lại V1 trên cùng 1.255 bản ghi bằng ONNX. V2 huấn luyện lại bộ phân loại, bổ sung đặc trưng CAM++ và giữ cố định DINOv3 cùng bộ mã hóa TimeXer. [Kết quả, giới hạn và cách huấn luyện lại](reports/HUAN_LUYEN_V2.md).
+
+Chạy từ thư mục gốc bằng Python 3.11 trong môi trường ảo. Bản V1 có sẵn để dự phòng. Lệnh `setup_age.py` tải thêm khoảng 28 MB, kiểm tra trọng số CAM++ và tạo mô hình V2.
 
 ```bash
-python -m pip install -r app/requirements-render.txt
+python -m pip install -r app/requirements-render.txt "onnx>=1.17,<1.21"
+python app/setup_age.py
 python app/setup_speech.py
 python scripts/run_demo.py --call
 ```
@@ -229,7 +232,9 @@ python kaggle/make_data_pipeline_notebook.py && kaggle kernels push -p kaggle/da
 
 ---
 
-## 5. Thí nghiệm & kết quả
+## 5. Thí nghiệm và kết quả ban đầu của V1
+
+Phần này lưu các thí nghiệm gốc trước khi huấn luyện V2. Xem [báo cáo V2](reports/HUAN_LUYEN_V2.md) hoặc hai dòng đầu trên trang **Thực nghiệm** để so sánh hai phiên bản ứng dụng.
 
 Thiết lập: split **speaker‑disjoint** (train/val/test ≈ 70/15/15 theo người nói), CPU Intel i7‑1270P, backbone đóng
 băng, AdamW + cosine, class‑weight ∝ (N/n_c)^0.5 + balanced sampler, early stopping theo Macro-F1 − 0,1 × ordinal MAE trên tập xác thực.

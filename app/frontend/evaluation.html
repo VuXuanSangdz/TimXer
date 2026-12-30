@@ -33,7 +33,7 @@
         <section>
           <div class="section-label">01 &nbsp; / &nbsp; So sánh kiến trúc</div>
           <h2>Thành phần nào giúp mô hình?</h2>
-          <p>Chọn một cấu hình để xem kết quả và các lỗi tương ứng.</p>
+          <p>Hai dòng đầu so sánh bản mới với bản cũ trên cùng đầu vào ONNX. Chọn một dòng để xem chi tiết.</p>
           <div class="model-row headings"><span>Cấu hình TimeXer</span><span>Macro-F1</span><span>Đúng</span></div>
           <div id="runs"></div>
           <div class="note" id="comparison"></div>
@@ -71,7 +71,7 @@
         <p class="note" id="coverage"></p>
         <details>
           <summary>Phương pháp tính và giới hạn</summary>
-          <p>Số liệu được tính từ sáu tệp test_predictions.csv của các cấu hình TimeXer. Mỗi bản ghi có cùng trọng số, một người có thể có nhiều bản ghi. Các bộ lọc chỉ thay đổi tập con được quan sát.</p>
+          <p>V2 huấn luyện lại bộ phân loại trên đặc trưng TimeXer-DINOv3, ngữ điệu và CAM++. V1 và V2 chạy trên cùng 1.255 bản ghi. Sáu cấu hình bên dưới lấy từ kết quả thực nghiệm ban đầu. V1 chạy lại bằng ONNX có một dự đoán khác bản dùng đặc trưng lưu sẵn. Mỗi bản ghi có cùng trọng số.</p>
           <p>Macro-F1 lấy trung bình F1 trên năm lớp cố định. Khi không có mẫu thật, bảng ghi dấu gạch ngang cho lớp đó và quy ước F1 bằng 0 trong phép tính trung bình. Cần thận trọng khi đối chiếu hai ngôn ngữ có thành phần lớp khác nhau.</p>
           <p id="bootstrap"></p>
           <p>Nhãn tuổi của Common Voice theo thập niên. Việc gán teens vào dưới 18 và sixties vào 50–64 có thể làm sai nhãn ở ranh giới tuổi. Hệ thống không dùng để xác minh tuổi cá nhân.</p>

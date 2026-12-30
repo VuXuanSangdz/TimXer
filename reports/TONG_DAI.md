@@ -7,14 +7,17 @@ Tổng đài dùng lại mô hình TimeXer-DINOv3 để gợi ý cách trả l�
 Dùng Python 3.11 trong môi trường ảo. Từ thư mục gốc của dự án, chạy lần lượt các lệnh sau.
 
 ```bash
-python -m pip install -r app/requirements-render.txt
+python -m pip install -r app/requirements-render.txt "onnx>=1.17,<1.21"
+python app/setup_age.py
 python app/setup_speech.py
 python scripts/run_demo.py --call
 ```
 
-Hai bước đầu cần mạng khi cài đặt. Trình cài tải hai gói từ GitHub, kiểm tra SHA-256 trước khi giải nén và chỉ giữ các tệp phục vụ suy luận trong `app/model/speech/`. Các trọng số giọng nói không được đưa lên Git. Những lần sau chỉ cần lệnh cuối. Dừng bằng Ctrl+C. Nếu cổng 7860 đang được dùng, thêm `--port 7861` và sửa biến `baseUrl` trong Postman.
+Ba bước đầu cần mạng khi cài đặt. Trình cài kiểm tra SHA-256 của trọng số CAM++ và hai gói giọng nói tiếng Việt. Các trọng số giọng nói không được đưa lên Git. Những lần sau chỉ cần lệnh cuối. Dừng bằng Ctrl+C. Nếu cổng 7860 đang được dùng, thêm `--port 7861` và sửa biến `baseUrl` trong Postman.
 
 Mở [tổng đài](http://127.0.0.1:7860/call), [tài liệu FastAPI](http://127.0.0.1:7860/docs) hoặc tải [bộ yêu cầu Postman](TimeXer.postman_collection.json). [Health](http://127.0.0.1:7860/api/health) hiển thị sự hiện diện của hai bộ tệp trong `speech_files`. Mô hình giọng nói được nạp khi dùng lần đầu. Giao diện và xử lý âm thanh hoạt động tại máy chủ đang chạy ứng dụng. Giao diện Swagger mặc định của FastAPI có thể cần mạng để tải tài nguyên hiển thị.
+
+Kiểm tra phiên bản ở [thông tin mô hình](http://127.0.0.1:7860/api/model). V2 dùng thêm CAM++ khi khách bật ước lượng tuổi. [Báo cáo V2](HUAN_LUYEN_V2.md) trình bày hiệu quả theo từng nhóm và giới hạn của mẫu tiếng Việt.
 
 ## Thử trong một phút
 

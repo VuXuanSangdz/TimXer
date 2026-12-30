@@ -1,4 +1,4 @@
-"""Rebuild the public, aggregate-only evaluation from the six held-out prediction files."""
+"""Rebuild the public evaluation from the historical runs and paired ONNX aggregates."""
 from __future__ import annotations
 
 import argparse
@@ -90,14 +90,23 @@ def build():
     speaker = np.array([k[1] for k in keys])
     y = np.array([GROUPS.index(k[2]) for k in keys])
     locale = np.array([k[3] for k in keys])
-    intervals = paired_intervals(y, [p for p, _ in runs], speaker)
-    models = []
-    for (run, title), (pred, conf), ci in zip(RUNS.items(), runs, intervals):
+    refit = ROOT / "checkpoints/age_v2/demo_aggregate.json"
+    if refit.exists():
+        report = json.loads(refit.read_text(encoding="utf-8"))
+        intervals, models = report["intervals"], report["models"]
+        for model in models:
+            model["delta_ci"] = intervals[model["run"]]
+            if model["slices"]["all"]["clips"] != len(keys):
+                raise ValueError("Historical and ONNX evaluation sizes differ")
+    else:
+        intervals = dict(zip(RUNS, paired_intervals(y, [p for p, _ in runs], speaker)))
+        models = []
+    for (run, title), (pred, conf) in zip(RUNS.items(), runs):
         slices = {}
         for lang in ["all", *sorted(set(locale))]:
             mask = np.ones(len(y), dtype=bool) if lang == "all" else locale == lang
             slices[lang] = summarize(y[mask], pred[mask], conf[mask], speaker[mask])
-        models.append({"run": run, "name": title, "delta_ci": ci, "slices": slices})
+        models.append({"run": run, "name": title, "delta_ci": intervals[run], "slices": slices})
     return {"groups": GROUPS, "draws": DRAWS, "seed": SEED, "models": models}
 
 

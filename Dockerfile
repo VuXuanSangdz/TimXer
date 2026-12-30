@@ -18,6 +18,9 @@ COPY src /code/src
 COPY configs /code/configs
 COPY app /code/app
 
+ARG WITH_AGE_V2=1
+RUN if [ "$WITH_AGE_V2" = "1" ]; then pip install 'onnx>=1.17,<1.21' && python app/setup_age.py; fi
+
 RUN mkdir -p /tmp/app_data /tmp/private_raw \
     && test -f /code/app/model/timexer_dinov3.onnx
 

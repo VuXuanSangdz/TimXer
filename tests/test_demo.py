@@ -35,7 +35,7 @@ def test_sensitivity_uses_original_class_and_does_not_mutate(monkeypatch):
     pro = np.ones((1, 51))
     calls = []
 
-    def infer(m, x, p):
+    def infer(m, x, p, voice=None):
         calls.append((m.copy(), p.copy()))
         return np.log([.1, .6, .1, .1, .1])
 
@@ -103,6 +103,13 @@ def test_evaluation_matches_runs():
     data = module["build"]()
     assert json.loads(module["OUTPUT"].read_text(encoding="utf-8")) == data
     for model in data["models"]:
+        if model["run"] in ("age_v2", "age_v1_onnx"):
+            refit = json.loads((ROOT / "app/model/age_v2_comparison.json").read_text(encoding="utf-8"))
+            key = "refit" if model["run"] == "age_v2" else "baseline"
+            for lang, subset in [("all", "test"), ("vi", "vi"), ("en", "en")]:
+                assert model["slices"][lang]["matrix"] == refit[subset][key]["confusion"]
+                assert model["slices"][lang]["accuracy"] == pytest.approx(refit[subset][key]["accuracy"])
+            continue
         ref = json.loads((ROOT / "checkpoints" / model["run"] / "train_meta.json").read_text(encoding="utf-8"))
         s = model["slices"]["all"]
         assert s["matrix"] == ref["test_metrics"]["confusion_matrix"]

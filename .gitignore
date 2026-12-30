@@ -11,6 +11,9 @@ checkpoints/*.txt
 app/data/
 app/certs/
 app/model/speech/
+app/model/campplus.onnx
+app/model/timexer_age_v2.onnx
+app/model/*.tmp
 kaggle_working/
 # python
 __pycache__/

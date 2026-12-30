@@ -12,6 +12,8 @@ __pycache__/
 app/data/
 app/certs/
 app/model/speech/
+app/model/timexer_age_v2.onnx
+app/model/campplus.onnx
 deploy/
 *.md
 !app/README_DEPLOY.md
