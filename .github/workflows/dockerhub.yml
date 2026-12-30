@@ -2,11 +2,11 @@ name: CD — Docker Hub
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
     inputs:
       latest:
-        description: Also publish latest from this branch after all checks
+        description: Update latest when dispatching from feat/voice-age-experiments
         type: boolean
         required: false
         default: false
@@ -15,11 +15,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: timexer-release
+  # Distinct commits must not cancel each other, even during a burst of pushes.
+  group: timexer-release-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
   verify:
+    if: github.event_name != 'push' || !github.event.deleted
     uses: ./.github/workflows/ci.yml
 
   dockerhub:
@@ -29,14 +31,18 @@ jobs:
     env:
       HUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
       EXPECTED_ID: ${{ needs.verify.outputs.image_id }}
-      LATEST: ${{ github.ref == 'refs/heads/main' || inputs.latest == true }}
+      LATEST: ${{ github.ref == 'refs/heads/feat/voice-age-experiments' && (github.event_name == 'push' || inputs.latest) }}
     steps:
       - name: Require Docker Hub credentials
         env:
           TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          if [[ ! "$HUB_USER" =~ ^[a-z0-9][a-z0-9_-]*$ || -z "$TOKEN" ]]; then
-            echo "::error::Configure DOCKERHUB_USERNAME and DOCKERHUB_TOKEN for a public Docker Hub repository"
+          if [[ ! "$HUB_USER" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+            echo "::error::Missing or invalid DOCKERHUB_USERNAME in Actions repository secrets."
+            exit 1
+          fi
+          if [[ -z "$TOKEN" ]]; then
+            echo "::error::DOCKERHUB_TOKEN is missing. Set a Docker Hub read/write token at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/secrets/actions"
             exit 1
           fi
       - uses: actions/download-artifact@v7
@@ -51,6 +57,8 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Publish and verify anonymous access
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="$HUB_USER/timexer-dinov3-voice-age"
@@ -70,7 +78,15 @@ jobs:
             return 1
           }
           publish "$GITHUB_SHA"
-          if [ "$LATEST" = true ]; then publish latest; fi
+          if [[ "$LATEST" = true ]]; then
+            # An old retry must not move latest backwards.
+            tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feat/voice-age-experiments" --jq .object.sha)
+            if [[ "$tip" == "$GITHUB_SHA" ]]; then
+              publish latest
+            else
+              echo "A newer commit is at the branch tip. Published the commit tag only." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
 
   ghcr:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

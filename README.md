@@ -334,7 +334,7 @@ docker run --rm -p 127.0.0.1:7861:7860 vuxuansang/timexer-dinov3-voice-age:lates
 Để tái hiện đúng [bản CI 94889f5](https://github.com/VuXuanSangdz/TimXer/actions/runs/52747726242) dù `latest` thay đổi, dùng `vuxuansang/timexer-dinov3-voice-age@sha256:cfa2ff589de3db90d4e57a00204011a059fa3e1bc6260e874df7e07565c510f2`. Bản này được đẩy thủ công từ artifact đã kiểm thử trên GitHub Actions.
 
 * [CI](.github/workflows/ci.yml) kiểm tra Python và JavaScript, build image Linux/AMD64, chạy thử API tuổi, đọc tiếng Việt, nhận dạng lời nói và tư vấn hóa đơn. Mọi bản ghi đầu vào của bài thử container đều được tạo bằng TTS. CI dùng trọng số đã học, không huấn luyện lại khi push.
-* [CD — Docker Hub](.github/workflows/dockerhub.yml) gọi lại CI khi push lên `main` hoặc chạy thủ công. Sau khi cả hai job đạt, CD nạp bản image đã thử, so khớp ID và đẩy theo mã commit. Chỉ cập nhật `latest` trên `main` hoặc khi chọn rõ tùy chọn này. Bước cuối thử kéo lại không dùng tài khoản.
+* [CD — Docker Hub](.github/workflows/dockerhub.yml) gọi [CI](.github/workflows/ci.yml) cho mỗi lần push lên một nhánh. Khi các bài kiểm thử đạt, CD đăng image với thẻ SHA đầy đủ của commit đầu nhánh lên [Docker Hub](https://hub.docker.com/r/vuxuansang/timexer-dinov3-voice-age/tags) và thử kéo lại khi không đăng nhập. Chỉ nhánh `feat/voice-age-experiments` cập nhật `latest`. Pull request chỉ chạy kiểm thử và build.
 * [CD — GHCR](.github/workflows/ghcr.yml) nhận cùng image đã kiểm thử khi push lên `main`. Bản GHCR hiện có có thể khác phiên bản trên nhánh thử nghiệm. Xem [cách thiết lập hai secret và kiểm tra image công khai](app/README_DEPLOY.md#docker-hub).
 
 ## 8. Nộp bài

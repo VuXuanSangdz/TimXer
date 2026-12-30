@@ -4,13 +4,13 @@
 
 ## Docker Hub
 
-[Workflow phát hành](../.github/workflows/dockerhub.yml) chạy khi push lên `main` sau khi tích hợp các thay đổi này, hoặc khi chọn **Run workflow** trên nhánh chứa workflow mới. [CI](../.github/workflows/ci.yml) cũng chạy riêng cho pull request và các nhánh khác. Pull request chỉ được build và kiểm thử.
+[Workflow phát hành](../.github/workflows/dockerhub.yml) gọi [CI](../.github/workflows/ci.yml) khi push lên bất kỳ nhánh nào có workflow này. Mỗi lượt đạt được phát hành dưới thẻ SHA đầy đủ của commit đầu nhánh. Riêng `feat/voice-age-experiments` cập nhật thêm `latest` trên Docker Hub. Khi chạy lại một commit đã cũ, workflow kiểm tra đầu nhánh để tránh hạ phiên bản `latest`. Pull request chỉ chạy CI.
 
 ### Thiết lập một lần
 
 1. Trong [Docker Hub](https://hub.docker.com/repositories), tạo kho `timexer-dinov3-voice-age` trong tài khoản cá nhân và đặt [quyền truy cập Public](https://docs.docker.com/docker-hub/repos/manage/access/).
 2. Tạo [personal access token](https://docs.docker.com/security/access-tokens/) có quyền **Read & Write**. Trong [GitHub Actions Secrets](https://github.com/VuXuanSangdz/TimXer/settings/secrets/actions), tạo hai repository secret. `DOCKERHUB_USERNAME` chứa Docker ID viết thường, `DOCKERHUB_TOKEN` chứa token. Giữ token ngoài mã nguồn, lệnh shell và nhật ký.
-3. Vào [CD — Docker Hub](https://github.com/VuXuanSangdz/TimXer/actions/workflows/dockerhub.yml), chọn **Run workflow** và nhánh cần phát hành. Trên nhánh thử nghiệm, mặc định chỉ gắn thẻ SHA. Đánh dấu tùy chọn `latest` nếu muốn cập nhật thẻ dùng chung. Có thể chạy tương đương bằng GitHub CLI từ thư mục dự án.
+3. Sau khi lưu secret, push mã nguồn để tự động chạy. Khi cần chạy thủ công, vào [CD — Docker Hub](https://github.com/VuXuanSangdz/TimXer/actions/workflows/dockerhub.yml), chọn **Run workflow**. Để cập nhật cả `latest`, chọn nhánh `feat/voice-age-experiments` và đánh dấu `latest`. Lệnh GitHub CLI tương đương được ghi bên dưới.
 
 ```bash
 gh workflow run dockerhub.yml --ref feat/voice-age-experiments -f latest=true
@@ -20,7 +20,7 @@ gh workflow run dockerhub.yml --ref feat/voice-age-experiments -f latest=true
 
 * Hai job chạy song song. Một job kiểm thử JavaScript và Python với trọng số thật. Job còn lại build Dockerfile gốc cho Linux/AMD64, khởi động ứng dụng bằng người dùng không có quyền root và chạy [bài thử container](../scripts/smoke_container.py).
 * Bài thử xác nhận mô hình ONNX V2, năm nhóm tuổi và giao diện cuộc gọi. Hệ thống tự đọc một câu hỏi về hóa đơn, dự đoán nhóm tuổi từ WAV, chép lời và kiểm tra ý định tư vấn. Đây là kiểm tra chức năng. Độ chính xác phân loại cần đánh giá riêng trên dữ liệu có nhãn.
-* Khi cả hai job đạt, CD nạp image từ artifact của chính lượt chạy và đối chiếu ID trước khi đăng nhập. CD đẩy thẻ SHA trước, sau đó mới cập nhật `latest` khi được chọn hoặc khi chạy trên `main`. Với từng thẻ, CD thử kéo lại bằng cấu hình Docker trống và so khớp ID. Kiểm tra dòng `Public pull verified` trong Summary để xác nhận. Lỗi ở bước này có thể xảy ra sau khi đã đẩy thẻ.
+* Khi cả hai job đạt, CD nạp image từ artifact của chính lượt chạy và đối chiếu ID trước khi đăng nhập. CD đẩy thẻ SHA trước, sau đó cập nhật `latest` nếu đúng nhánh phát hành. Với từng thẻ, CD thử kéo lại bằng cấu hình Docker trống và so khớp ID. Kiểm tra dòng `Public pull verified` trong Summary để xác nhận. Lỗi ở bước này có thể xảy ra sau khi đã đẩy thẻ.
 * Trên `main`, job GHCR nhận cùng artifact và hoạt động độc lập với thông tin đăng nhập Docker Hub. Để quay lại phiên bản trước, thay `latest` bằng SHA đầy đủ của lần phát hành đã đạt.
 
 ### Chạy bản đã phát hành
@@ -36,7 +36,7 @@ Mở [tổng đài](http://127.0.0.1:7861/call) hoặc [trạng thái](http://12
 
 ### Chạy từ artifact khi chưa kết nối Docker Hub
 
-Trong **Actions → CI → Summary → Artifacts**, tải `timexer-<SHA>` của lượt chạy thành công trên nhánh và giải nén ZIP. Artifact lưu một ngày. Trong thư mục đã giải nén, thay `COMMIT_SHA` bằng mã đầy đủ trong thông báo của `docker load`.
+Trong **Actions → CD — Docker Hub → Summary → Artifacts**, tải `timexer-<SHA>` của lượt chạy thành công trên nhánh và giải nén ZIP. Artifact lưu một ngày. Trong thư mục đã giải nén, thay `COMMIT_SHA` bằng mã đầy đủ trong thông báo của `docker load`.
 
 ```bash
 docker load -i timexer.tar.gz

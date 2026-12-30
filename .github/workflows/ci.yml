@@ -1,8 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches-ignore: [main] # main uses the same jobs through dockerhub.yml
+  # All branch pushes run these jobs once through dockerhub.yml.
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -26,19 +25,23 @@ jobs:
         with:
           python-version: '3.11'
       - uses: actions/setup-node@v6
+        if: hashFiles('app/model/age_head_v2.npz') != ''
         with:
           node-version: '22'
       - name: Test hands-free call behavior
+        if: hashFiles('app/model/age_head_v2.npz') != ''
         run: node --test tests/call-voice.test.cjs
       - name: Install CPU test environment
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install pytest httpx 'onnx>=1.17,<1.21' -r app/requirements-render.txt
+          python -m pip install pytest numpy
       - name: Prepare verified age and speech weights
+        if: hashFiles('app/model/age_head_v2.npz') != ''
         run: |
+          python -m pip install httpx 'onnx>=1.17,<1.21' -r app/requirements-render.txt
           python app/setup_age.py --v3
           python app/setup_speech.py
-      - name: Test loss, V2 and V3, API, speech and evaluation
+      - name: Run the full Python suite for this revision
         run: python -m pytest tests -q -rs
 
   image:
@@ -65,15 +68,22 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: false
-      - name: Run a real call and verify the model inside the image
+      - name: Verify the deployed ONNX model and the call flow when available
         id: check
         run: |
           set -euo pipefail
           image="timexer:$GITHUB_SHA"
           docker run -d --name voice-api -p 127.0.0.1:7860:7860 "$image"
           trap 'docker logs voice-api; docker rm -f voice-api' EXIT
-          python3 scripts/smoke_container.py
-          docker exec voice-api python -c "import os; assert os.getuid() != 0"
+          if [[ -f app/model/age_head_v2.npz ]]; then
+            python3 scripts/smoke_container.py
+            docker exec voice-api python -c "import os; assert os.getuid() != 0"
+          else
+            # The original V1 application has no call API.
+            curl -fsS --retry 20 --retry-all-errors --retry-delay 3 --max-time 10 \
+              http://127.0.0.1:7860/api/health |
+              python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["model_loaded"] and h["backend"]=="onnxruntime",h'
+          fi
           echo "image_id=$(docker image inspect --format '{{.Id}}' "$image")" >> "$GITHUB_OUTPUT"
           docker image inspect --format 'Tested {{.Id}} ({{.Size}} bytes)' "$image" >> "$GITHUB_STEP_SUMMARY"
       - name: Save the exact tested image for delivery
