@@ -298,9 +298,8 @@ docker build -f app/Dockerfile -t timexer-ai . && docker run -p 7860:7860 timexe
 
 ## 7. CI/CD và image Docker Hub
 
-* **CI** (`.github/workflows/ci.yml`, mỗi push/PR lên `main`): chạy `python -m pytest tests/test_loss.py` (đối chiếu \(\mathcal{L}\) với công thức §1) và `docker build` image inference, không push.
-* **CD — GHCR** (`.github/workflows/ghcr.yml`): image **public** `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`. Kéo không cần đăng nhập.
-* **CD — Docker Hub** (`.github/workflows/dockerhub.yml`): bản sao trên Docker Hub chạy khi repo có secret `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN`.
+* [CD — Docker Hub](.github/workflows/dockerhub.yml) gọi [CI](.github/workflows/ci.yml) cho mỗi lần push lên một nhánh. Khi các bài kiểm thử đạt, CD đăng image với thẻ SHA đầy đủ của commit đầu nhánh lên [Docker Hub](https://hub.docker.com/r/vuxuansang/timexer-dinov3-voice-age/tags) và thử kéo lại khi không đăng nhập. Chỉ nhánh `feat/voice-age-experiments` cập nhật `latest`. Pull request chỉ chạy kiểm thử và build.
+* [CD — GHCR](.github/workflows/ghcr.yml) dùng cùng image đã kiểm thử khi push lên `main`. Thẻ `latest` ở GHCR theo `main`, độc lập với `latest` trên Docker Hub.
 
 ```bash
 docker pull ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest
