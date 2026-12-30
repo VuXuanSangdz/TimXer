@@ -6,7 +6,9 @@
 
 **0:35–1:25 · Trình bày thay đổi kiến trúc.** Mỗi đoạn âm thanh được đưa về đơn kênh, 16 kHz, cắt hoặc đệm thành 5 giây. Phổ log-Mel 128 × 251 biểu diễn năng lượng theo tần số và thời gian. DINOv3 ViT-S/16 đóng băng xử lý ảnh phổ. Mỗi cột thời gian ghép 14 dải tần trước khi chiếu xuống 128 chiều. TimeXer kết hợp 14 token này, một token từ 51 thống kê âm học và một token toàn cục. Cross-attention đưa thông tin từ 13 biến ngoại sinh vào token toàn cục. Đầu phân loại dùng cross-entropy có trọng số và làm trơn nhãn.
 
-**1:25–2:15 · Demo trực tiếp.** Chọn **Phân tích ảnh phổ và độ nhạy**. Đọc một câu tự nhiên trong khoảng 5 giây, nghe lại và bấm **Dự đoán nhóm tuổi**. Chỉ ra hai nhóm đứng đầu, khoảng cách giữa chúng và dải sáng trên phổ. Giải thích dấu của từng ô bằng công thức bên dưới. Nếu dự đoán sai, giữ nguyên kết quả để chuyển sang phân tích lỗi.
+**1:25–2:15 · Demo trực tiếp.** Vào **Tổng đài AI**, bật **Gợi ý theo nhóm tuổi**, bấm ghi âm và nói “Mạng Wi-Fi nhà tôi không vào được, tôi phải làm thế nào?”. Kiểm tra bản chép lời và gửi. Chỉ ra ý định, năm điểm tuổi và lý do sử dụng hoặc bỏ qua gợi ý. Đổi giữa **Ngắn gọn** và **Từng bước** để so sánh cùng một câu trả lời. Trả lời “Có” khi được hỏi về đèn nguồn để minh họa cách giữ ngữ cảnh. Có thể mở thêm mục **Dự đoán** để phân tích phổ và thử che từng giây nếu còn thời gian.
+
+**Nếu giảng viên hỏi cách chứng minh hiệu quả**, phân biệt kết quả phân loại với trải nghiệm người dùng. Các số liệu dưới đây chỉ đo dự đoán nhóm tuổi. Để kiểm tra giá trị cá nhân hóa, cần so sánh hai phiên bản có và không có gợi ý tuổi, giữ nguyên tình huống và quyền chọn cách tư vấn, rồi đo tỷ lệ hoàn thành, thời gian xử lý và điểm hài lòng. Chưa có dữ liệu để khẳng định lợi ích này.
 
 **2:15–3:20 · So sánh có đối chứng.** Mở **Thực nghiệm**, chọn **Tất cả**. Các cấu hình dùng cùng 1.255 bản ghi kiểm thử từ 454 người nói. So sánh lần lượt các hàng trong bảng sau. Mỗi cặp chỉ thay một thành phần.
 

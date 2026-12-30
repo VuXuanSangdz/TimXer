@@ -1,0 +1,363 @@
+{
+  "info": {
+    "name": "TimeXer · 6 API tổng đài tiếng Việt",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chạy ứng dụng ở cổng 7860. Chọn tệp WAV trong yêu cầu STT. Điểm tuổi trong các yêu cầu mẫu là dữ liệu giả lập để minh họa."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:7860",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Bắt đầu cuộc gọi",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/calls",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"start\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra next_state\", () => pm.expect(pm.response.json().next_state).to.eql(\"open\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Chép lời tiếng Việt · chọn tệp ở Body",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/stt",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": null,
+              "description": "Chọn WAV, FLAC hoặc MP3, dài 0,8–20 giây."
+            },
+            {
+              "key": "analyze_age",
+              "type": "text",
+              "value": "false"
+            },
+            {
+              "key": "source",
+              "type": "text",
+              "value": "upload"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra language\", () => pm.expect(pm.response.json().language).to.eql(\"vi\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nhận diện sự cố Wi-Fi",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/intent",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Tại sao mạng Wi-Fi nhà tôi bị chậm?\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra intent\", () => pm.expect(pm.response.json().intent).to.eql(\"wifi\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bỏ qua điểm tuổi thấp",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/uncertainty",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"probs\": {\n    \"<18\": 0.04,\n    \"18-29\": 0.38,\n    \"30-49\": 0.39,\n    \"50-64\": 0.12,\n    \"65+\": 0.07\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra use_age\", () => pm.expect(pm.response.json().use_age).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cá nhân hóa · điểm minh họa",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/personalize",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"intent\": \"wifi\",\n  \"style\": \"auto\",\n  \"age\": {\n    \"probs\": {\n      \"<18\": 0.03,\n      \"18-29\": 0.06,\n      \"30-49\": 0.12,\n      \"50-64\": 0.71,\n      \"65+\": 0.08\n    },\n    \"warnings\": []\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra style\", () => pm.expect(pm.response.json().style).to.eql(\"guided\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ưu tiên lựa chọn của người dùng",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/personalize",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"intent\": \"wifi\",\n  \"style\": \"brief\",\n  \"age\": {\n    \"probs\": {\n      \"<18\": 0.03,\n      \"18-29\": 0.06,\n      \"30-49\": 0.12,\n      \"50-64\": 0.71,\n      \"65+\": 0.08\n    },\n    \"warnings\": []\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra style\", () => pm.expect(pm.response.json().style).to.eql(\"brief\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gửi yêu cầu hỗ trợ",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/calls",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"turn\",\n  \"state\": \"open\",\n  \"text\": \"Nhà tôi bị mất mạng Wi-Fi.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra next_state\", () => pm.expect(pm.response.json().next_state).to.eql(\"power\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trả lời trong ngữ cảnh kiểm tra đèn nguồn",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/calls",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"turn\",\n  \"state\": \"power\",\n  \"text\": \"Có, đèn vẫn sáng.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra next_state\", () => pm.expect(pm.response.json().next_state).to.eql(\"signal\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đọc phản hồi · lưu WAV",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/tts",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Hãy nhìn các đèn còn lại trên bộ phát. Có đèn nào báo đỏ không?\",\n  \"speed\": 0.95\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"WAV\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"audio/wav\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kết thúc cuộc gọi",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/calls",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"end\",\n  \"state\": \"signal\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Kiểm tra next_state\", () => pm.expect(pm.response.json().next_state).to.eql(\"ended\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

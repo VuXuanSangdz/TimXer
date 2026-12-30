@@ -10,6 +10,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 ffm
 WORKDIR /code
 COPY app/requirements-deploy.txt /code/requirements.txt
 RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r /code/requirements.txt
+COPY app/setup_speech.py /code/app/setup_speech.py
+ARG WITH_SPEECH=1
+RUN if [ "$WITH_SPEECH" = "1" ]; then python app/setup_speech.py; fi
 
 COPY src /code/src
 COPY configs /code/configs

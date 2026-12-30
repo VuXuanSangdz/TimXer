@@ -9,6 +9,10 @@ soundfile>=0.12
 noisereduce>=3.0
 onnxruntime>=1.17
 pyyaml>=6.0
+sherpa-onnx==1.13.8
+scikit-learn>=1.4
+soxr>=0.3
+pydantic>=2.7,<3
 # fallback PyTorch (bỏ 3 dòng dưới nếu đã có timexer_dinov3.onnx để image nhẹ hơn)
 torch>=2.2
 timm>=1.0.20

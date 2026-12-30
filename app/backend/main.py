@@ -31,6 +31,7 @@ ROOT = APP_DIR.parent
 sys.path.insert(0, str(ROOT))
 
 from app.backend.inference import AudioInputError, VoiceAgePredictor, check_signal  # noqa: E402
+from app.backend import call_api, speech  # noqa: E402
 from src.common.constants import AGE_GROUP_LABELS_VI, AGE_GROUPS, SAMPLE_RATE, age_years_to_group  # noqa: E402
 
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", APP_DIR / "data"))
@@ -57,6 +58,7 @@ def db() -> sqlite3.Connection:
 async def lifespan(app: FastAPI):
     global predictor
     predictor = VoiceAgePredictor()
+    app.state.age_model = predictor
     # One graph at a time on the small CPU deployment, without blocking /api/health.
     app.state.inference_slot = asyncio.Semaphore(1)
     con = db()
@@ -68,9 +70,11 @@ async def lifespan(app: FastAPI):
     con.close()
     yield
     predictor = None
+    app.state.age_model = None
 
 
-app = FastAPI(title="TimeXer AI — Dự đoán nhóm tuổi từ giọng nói", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="TimeXer AI — Phân tích giọng nói và tổng đài mô phỏng", version="1.2.0", lifespan=lifespan)
+app.include_router(call_api.router)
 
 
 def browser_id(request: Request, response: Response) -> str:
@@ -86,7 +90,8 @@ def browser_id(request: Request, response: Response) -> str:
 # ----------------------------------------------------------------------------- API
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "model_loaded": predictor is not None, "backend": predictor.backend if predictor else None}
+    return {"status": "ok", "model_loaded": predictor is not None, "backend": predictor.backend if predictor else None,
+            "speech_files": {"stt": speech.present("stt"), "tts": speech.present("tts")}}
 
 
 @app.get("/api/model")
@@ -245,6 +250,11 @@ def index():
 @app.get("/collect")
 def collect_page():
     return FileResponse(FRONTEND / "collect.html")
+
+
+@app.get("/call", include_in_schema=False)
+def call_page():
+    return FileResponse(FRONTEND / "call.html")
 
 
 @app.exception_handler(404)

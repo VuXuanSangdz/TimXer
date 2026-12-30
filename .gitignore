@@ -10,6 +10,7 @@ checkpoints/*.txt
 # ONNX ~94 MB: đưa vào git để Render/Docker build được (dưới giới hạn 100 MB của GitHub)
 app/data/
 app/certs/
+app/model/speech/
 kaggle_working/
 # python
 __pycache__/

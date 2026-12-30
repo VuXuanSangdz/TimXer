@@ -18,6 +18,9 @@ onnxruntime>=1.17
 fastapi>=0.110
 uvicorn[standard]>=0.29
 python-multipart>=0.0.9
+sherpa-onnx==1.13.8
+soxr>=0.3
+pydantic>=2.7,<3
 # tiện ích
 kaggle>=1.6
 jupyter

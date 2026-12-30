@@ -1,15 +1,20 @@
-# TimeXer‑DINOv3 — Dự đoán nhóm tuổi từ giọng nói
+# Ước lượng nhóm tuổi từ giọng nói với TimeXer và DINOv3 cho tổng đài chăm sóc khách hàng mô phỏng
 
-**Bản demo cho buổi báo cáo** · [Kịch bản 5 phút và câu hỏi phản biện](reports/BAO_CAO.md) · [Ảnh trang thực nghiệm](reports/figures/app_evaluation.png)
+**Bản demo cho buổi báo cáo** · [6 API tổng đài](reports/TONG_DAI.md) · [Bộ Postman](reports/TimeXer.postman_collection.json) · [Kịch bản 5 phút và câu hỏi phản biện](reports/BAO_CAO.md) · [Ảnh trang thực nghiệm](reports/figures/app_evaluation.png)
 
 Chạy từ thư mục gốc bằng Python 3.11 trong môi trường ảo. Mô hình ONNX đã có sẵn.
 
 ```bash
 python -m pip install -r app/requirements-render.txt
-python scripts/run_demo.py
+python app/setup_speech.py
+python scripts/run_demo.py --call
 ```
 
-Script khởi tạo thư viện âm thanh rồi mở [Dự đoán](http://127.0.0.1:7860/). Có thể chuyển sang [Thực nghiệm](http://127.0.0.1:7860/static/evaluation.html). Dùng `--no-browser` để tắt tự mở trình duyệt, `--port 7861` nếu cổng mặc định đang bận và Ctrl+C để dừng. Nên chạy thử một lần trước buổi báo cáo vì thư viện xử lý âm thanh cần thời gian khởi tạo. Nhánh này giữ nguyên trọng số đã xuất.
+Lần đầu cần mạng để tải khoảng 94 MB mô hình giọng nói vào `app/model/speech/`. Sau đó chỉ chạy lệnh cuối. Cờ `--call` mở [Tổng đài](http://127.0.0.1:7860/call). Bỏ cờ này để mở [Dự đoán](http://127.0.0.1:7860/). Các trang khác gồm [Thực nghiệm](http://127.0.0.1:7860/static/evaluation.html) và [Swagger](http://127.0.0.1:7860/docs). Dùng `--no-browser` để tắt tự mở trình duyệt, `--port 7861` nếu cổng mặc định đang bận và Ctrl+C để dừng. Nên chạy thử trước giờ báo cáo để thư viện âm thanh khởi tạo.
+
+Trong tổng đài, bật **Gợi ý theo nhóm tuổi** nếu muốn dùng điểm từ TimeXer. Ghi âm câu báo mất Wi-Fi, kiểm tra bản chép lời rồi gửi. So sánh **Ngắn gọn** và **Từng bước** trên chính câu trả lời đó. Có thể nhập chữ mà không cần ước lượng tuổi. Hệ thống không gọi điện, đăng ký gói cước hay truy vấn thuê bao thật.
+
+![Tổng đài AI mô phỏng](reports/figures/app_call.png)
 
 **Nếu chỉ cần bảng thực nghiệm ngoại tuyến**, cài NumPy rồi chạy `python scripts/10_evaluate_demo.py --html Thuc-nghiem-TimeXer.html`. Mở tệp kết quả trong trình duyệt. Script đối chiếu mã bản ghi, người nói, nhãn và ngôn ngữ giữa sáu tệp dự đoán, sau đó tạo lại `app/frontend/evaluation.json` chỉ chứa số liệu tổng hợp. Tệp HTML không cần máy chủ, micro hay dữ liệu âm thanh. Hai mô hình học máy cổ điển trong bảng §5 chỉ có số liệu tổng hợp nên không xuất hiện trong bộ lọc này.
 
@@ -109,6 +114,9 @@ timexer-dinov3-voice-age/
 ├── configs/ablation_*.yaml          # ablation cách gộp token DINOv3 (temporal mean / grid 196 token)
 ├── app/
 │   ├── backend/{main,inference}.py  # FastAPI: /api/predict, /api/history, /api/collect
+│   ├── backend/{call_api,support,speech}.py   # 6 API, xử lý hội thoại, nhận dạng và tổng hợp tiếng Việt
+│   ├── frontend/call.{html,css,js}  # giao diện /call
+│   ├── setup_speech.py              # cài mô hình tiếng Việt một lần
 │   ├── frontend/{index.html,collect.html,app.js,audio-utils.js,styles.css}
 │   ├── model/                       # model_card.json, timexer_dinov3_head.pt, timexer_dinov3.onnx (LFS/Release)
 │   ├── Dockerfile · requirements-deploy.txt · README_DEPLOY.md

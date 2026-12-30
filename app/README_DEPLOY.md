@@ -2,6 +2,10 @@
 
 Ứng dụng là một container Docker duy nhất (FastAPI + UI tĩnh + ONNX Runtime), cổng **7860**.
 
+## Tổng đài tiếng Việt
+
+Hai Dockerfile tải gói nhận dạng và tổng hợp tiếng Việt khi build bằng `app/setup_speech.py`. Cần kết nối tới GitHub Releases trong giai đoạn này. Khi chạy, mở `/call` và kiểm tra `speech_files` ở `/api/health`. Xem [hướng dẫn 6 API](../reports/TONG_DAI.md). Các mô hình nạp vào RAM khi dùng lần đầu. Với máy chủ ít RAM, đo mức sử dụng trước khi chạy nhiều người dùng. Có thể build với `--build-arg WITH_SPEECH=0` để chỉ dùng tổng đài văn bản và dự đoán tuổi. Cấu hình này không có STT và TTS.
+
 ## A. Hugging Face Spaces (Docker SDK) — khuyến nghị, miễn phí
 
 1. Xuất model: `python scripts/07_export_model.py` → `app/model/{timexer_dinov3.onnx, timexer_dinov3_head.pt, model_card.json}`.
@@ -15,7 +19,7 @@ hf repo create timexer-ai-voice-age --type space --space_sdk docker   # tên tu�
 
 git clone https://huggingface.co/spaces/<hf_username>/timexer-ai-voice-age space && cd space
 # copy phần cần thiết của repo
-robocopy ..\src src /E ; robocopy ..\configs configs /E ; robocopy ..\app app /E   # (Windows)  — Linux/mac: cp -r ../src ../configs ../app .
+robocopy ..\src src /E ; robocopy ..\configs configs /E ; robocopy ..\app app /E /XD data certs speech __pycache__
 copy ..\app\Dockerfile Dockerfile
 git lfs install && git lfs track "*.onnx" "*.pt" && git add .gitattributes
 git add . && git commit -m "TimeXer-DINOv3 voice age app" && git push

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tổng đài AI · TimeXer</title>
+  <link rel="stylesheet" href="/static/call.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="headset" viewBox="0 0 24 24"><path d="M3 14v-3a9 9 0 1 1 18 0v6a4 4 0 0 1-4 4h-5"/><rect x="3" y="11" width="4" height="7" rx="2"/><rect x="17" y="11" width="4" height="7" rx="2"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M7.8 3H4a2 2 0 0 0-2 2c0 8 9 17 17 17a2 2 0 0 0 2-2v-3.8l-5-2-2 2c-3-1.5-4.8-3.2-6.3-6.2l2-2z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="m3 3 19 9-19 9 3-9zM6 12h16"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+  <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0m-4 4h.01"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8m-18-2v12h6v-7h4v7h6V9"/></symbol>
+  <symbol id="mobile" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+  <symbol id="bill" viewBox="0 0 24 24"><path d="M5 3h14v19l-4-3-3 3-3-3-4 3zM9 8h6m-6 5h4"/></symbol>
+  <symbol id="complaint" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4zM12 7v4m0 2.5h.01"/></symbol>
+  <symbol id="bars" viewBox="0 0 24 24"><path d="M3 11v3m5-8v13m4-16v18m4-13v9m5-7v5"/></symbol>
+</svg>
+<header><div class="wrap menu">
+  <a class="brand" href="/"><svg><use href="#bars"/></svg>TimeXer AI</a>
+  <nav><a href="/">Dự đoán</a><a href="/call" aria-current="page">Tổng đài AI</a><a href="/static/evaluation.html">Thực nghiệm</a><a href="/docs" target="_blank" rel="noopener">API ↗</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><div class="eyebrow">Viễn thông &nbsp; / &nbsp; Mô phỏng</div>
+      <h1>Tổng đài chăm sóc khách hàng</h1>
+      <p>Trò chuyện bằng tiếng Việt. Phiên mô phỏng không kết nối nhà mạng thật.</p>
+    </div>
+    <button id="toggle" class="primary"><svg><use href="#phone"/></svg><span>Bắt đầu cuộc gọi</span></button>
+  </div>
+  <div class="grid">
+    <section class="card conversation">
+      <div class="line call-head">
+        <div class="agent"><span class="avatar"><svg><use href="#headset"/></svg></span>
+          <div><h2>Trợ lý TimeXer</h2><div id="status" class="sub" role="status">Sẵn sàng tiếp nhận</div></div>
+        </div>
+        <div class="timer"><i></i><span id="time">00:00</span></div>
+      </div>
+      <div id="stream">
+        <div id="empty">
+          <svg class="motif" viewBox="0 0 224 64" aria-hidden="true">
+            <path d="M2 32h37m146 0h37M43 27v10m6-16v22m6-16v10m6-19v28m6-35v42m6-29v16m6-9v2m66-1h2m5-8v16m6-28v40m6-34v28m6-21v14m6-17v20m6-14v8"/>
+            <circle cx="112" cy="32" r="30"/><use href="#headset" x="97" y="17" width="30" height="30"/>
+          </svg>
+          <h2>Bạn cần hỗ trợ gì?</h2>
+          <p>Chọn một tình huống để thử, nhập yêu cầu hoặc dùng micro.</p>
+          <div id="examples"></div>
+        </div>
+        <div id="log" role="log" aria-label="Nội dung cuộc gọi"></div>
+      </div>
+      <div class="tray">
+        <div id="quick" aria-label="Gợi ý trả lời"></div>
+        <div class="line notice" id="audio-status" hidden><span></span><button id="stop-audio">Dừng</button></div>
+        <div id="error" role="alert" hidden></div>
+        <div id="preview" hidden></div>
+        <form id="composer">
+          <textarea id="message" rows="2" maxlength="500" aria-label="Nội dung yêu cầu" placeholder="Nhập nội dung hoặc bấm Ghi âm…" required></textarea>
+          <div class="line">
+            <div class="group">
+              <button type="button" class="soft" id="record"><svg><use href="#mic"/></svg><span>Ghi âm</span></button>
+              <input type="file" id="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.webm" hidden>
+              <button type="button" id="upload"><svg><use href="#upload"/></svg>Tải tệp</button>
+            </div>
+            <button id="send-turn" class="primary" disabled>Gửi<svg><use href="#send"/></svg></button>
+          </div>
+        </form>
+        <small id="hint">Tối đa 20 giây mỗi lượt. Có thể sửa bản chép lời trước khi gửi.</small>
+      </div>
+    </section>
+    <aside>
+      <section class="card preferences">
+        <h2>Cách tư vấn</h2>
+        <div class="seg" role="group" aria-label="Chọn cách tư vấn">
+          <button data-style="auto" aria-pressed="true">Tự động</button>
+          <button data-style="brief" aria-pressed="false">Ngắn gọn</button>
+          <button data-style="guided" aria-pressed="false">Từng bước</button>
+        </div>
+        <label class="line">Đọc phản hồi thành tiếng<input id="speak" class="switch" type="checkbox" checked></label>
+        <label class="line">Gợi ý theo nhóm tuổi<input id="use-age" class="switch" type="checkbox"></label>
+        <p>Bật để TimeXer phân tích bản ghi tiếp theo. Lựa chọn của bạn luôn được ưu tiên.</p>
+      </section>
+      <section class="card insights">
+        <h2>Phân tích lượt nói</h2>
+        <dl>
+          <div><dt>Yêu cầu</dt><dd id="intent">Chưa có</dd></div>
+          <div><dt>Cách trả lời</dt><dd id="chosen-style">—</dd></div>
+          <div><dt>Tốc độ đọc</dt><dd id="speed">—</dd></div>
+        </dl>
+        <div class="assessment">
+          <div class="line"><strong>Ước lượng tuổi</strong><span id="age-status">Đang tắt</span></div>
+          <div id="scores"></div>
+          <p id="reason">Bạn có thể dùng toàn bộ dịch vụ mà không cần ước lượng tuổi.</p>
+        </div>
+      </section>
+      <div class="privacy"><svg><use href="#bars"/></svg><p>Máy chủ xử lý tại chỗ. Tổng đài không ghi âm thanh hay hội thoại vào lịch sử dự đoán. Tránh cung cấp thông tin cá nhân.</p></div>
+    </aside>
+  </div>
+  <details class="card docs"><summary>6 API của tổng đài</summary>
+    <div class="paths">
+      <span><code>POST /api/calls</code>Điều phối cuộc gọi</span>
+      <span><code>POST /api/stt</code>Chép lời tiếng Việt</span>
+      <span><code>POST /api/intent</code>Nhận diện yêu cầu</span>
+      <span><code>POST /api/uncertainty</code>Kiểm tra độ chắc chắn</span>
+      <span><code>POST /api/personalize</code>Cá nhân hóa phản hồi</span>
+      <span><code>POST /api/tts</code>Tạo giọng nói WAV</span>
+    </div>
+    <p>Ngưỡng thử nghiệm cho phép gợi ý khi điểm cao nhất đạt 60%, cách nhóm thứ hai ít nhất 25 điểm phần trăm và không có cảnh báo âm thanh. Điểm softmax không xác minh tuổi. <a href="/docs" target="_blank" rel="noopener">Thử từng API ↗</a></p>
+  </details>
+</main>
+<script src="/static/audio-utils.js"></script>
+<script src="/static/call.js"></script>
+</body>
+</html>

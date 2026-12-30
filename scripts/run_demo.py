@@ -23,13 +23,14 @@ from src.data.audio_processing import process_samples  # noqa: E402
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--call", action="store_true", help="Open the simulated call center")
     parser.add_argument("--port", type=int, default=7860)
     args = parser.parse_args()
     host = "127.0.0.1"
     with socket.socket() as sock:
         sock.bind((host, args.port))
         port = sock.getsockname()[1]
-        url = f"http://{host}:{port}/"
+        url = f"http://{host}:{port}/" + ("call" if args.call else "")
         print("Đang khởi tạo thư viện âm thanh. Lần đầu có thể mất hơn một phút.", flush=True)
         # Compile and cache signal-processing kernels without recording or storing any speech.
         t = np.arange(SAMPLE_RATE * 2) / SAMPLE_RATE

@@ -24,7 +24,7 @@ def assemble(staging: Path) -> None:
         shutil.copytree(
             ROOT / rel,
             dst,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "data", "certs"),
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "data", "certs", "speech"),
         )
     # đảm bảo 3 file model có mặt
     model = staging / "app" / "model"

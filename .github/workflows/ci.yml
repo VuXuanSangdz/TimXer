@@ -18,7 +18,9 @@ jobs:
           pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install pytest httpx -r app/requirements-render.txt
-      - name: Kiểm tra loss, API ONNX và báo cáo thực nghiệm
+      - name: Cài mô hình tiếng Việt để kiểm thử cả nhận dạng và tổng hợp giọng nói
+        run: python app/setup_speech.py
+      - name: Kiểm tra loss, API ONNX, tổng đài và báo cáo thực nghiệm
         run: python -m pytest tests -q
 
   docker-build:

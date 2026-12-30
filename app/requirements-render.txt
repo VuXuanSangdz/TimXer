@@ -9,3 +9,7 @@ soundfile>=0.12
 noisereduce>=3.0
 onnxruntime>=1.17
 pyyaml>=6.0
+sherpa-onnx==1.13.8
+scikit-learn>=1.4
+soxr>=0.3
+pydantic>=2.7,<3
