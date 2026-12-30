@@ -324,21 +324,26 @@ docker run --rm -p 127.0.0.1:7860:7860 timexer-ai
 
 ## 7. CI/CD và image Docker Hub
 
+**[Dùng thử bản V2 trên Docker Hub](https://hub.docker.com/r/vuxuansang/timexer-dinov3-voice-age/tags)** · Linux/AMD64, chạy bằng CPU. Sau khi khởi động, mở [tổng đài tiếng Việt](http://127.0.0.1:7861/call) hoặc [kiểm tra API](http://127.0.0.1:7861/api/health).
+
+```bash
+docker pull vuxuansang/timexer-dinov3-voice-age:latest
+docker run --rm -p 127.0.0.1:7861:7860 vuxuansang/timexer-dinov3-voice-age:latest
+```
+
+Để tái hiện đúng [bản CI 94889f5](https://github.com/VuXuanSangdz/TimXer/actions/runs/52747726242) dù `latest` thay đổi, dùng `vuxuansang/timexer-dinov3-voice-age@sha256:cfa2ff589de3db90d4e57a00204011a059fa3e1bc6260e874df7e07565c510f2`. Bản này được đẩy thủ công từ artifact đã kiểm thử trên GitHub Actions.
+
 * [CI](.github/workflows/ci.yml) kiểm tra Python và JavaScript, build image Linux/AMD64, chạy thử API tuổi, đọc tiếng Việt, nhận dạng lời nói và tư vấn hóa đơn. Mọi bản ghi đầu vào của bài thử container đều được tạo bằng TTS. CI dùng trọng số đã học, không huấn luyện lại khi push.
 * [CD — Docker Hub](.github/workflows/dockerhub.yml) gọi lại CI khi push lên `main` hoặc chạy thủ công. Sau khi cả hai job đạt, CD nạp bản image đã thử, so khớp ID và đẩy theo mã commit. Chỉ cập nhật `latest` trên `main` hoặc khi chọn rõ tùy chọn này. Bước cuối thử kéo lại không dùng tài khoản.
 * [CD — GHCR](.github/workflows/ghcr.yml) nhận cùng image đã kiểm thử khi push lên `main`. Bản GHCR hiện có có thể khác phiên bản trên nhánh thử nghiệm. Xem [cách thiết lập hai secret và kiểm tra image công khai](app/README_DEPLOY.md#docker-hub).
-
-```bash
-docker pull ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest
-docker run -p 7860:7860 ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest
-```
 
 ## 8. Nộp bài
 
 * GitHub: https://github.com/VuXuanSangdz/TimXer
 * Kaggle dataset: https://www.kaggle.com/datasets/sangvuxuan/voice-age-timexer-dinov3-vi
 * Kaggle notebook: https://www.kaggle.com/code/sangvuxuan/notebookd2bdfc5ac9
-* Image public: `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`
+* [Docker Hub công khai](https://hub.docker.com/r/vuxuansang/timexer-dinov3-voice-age) · `vuxuansang/timexer-dinov3-voice-age:latest`
+* Bản GHCR · `ghcr.io/vuxuansangdz/timexer-dinov3-voice-age:latest`
 * Demo trên máy sau khi khởi động ứng dụng tại [localhost](http://127.0.0.1:7860/).
 
 ---

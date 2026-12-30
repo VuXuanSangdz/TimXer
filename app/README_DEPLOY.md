@@ -25,11 +25,11 @@ gh workflow run dockerhub.yml --ref feat/voice-age-experiments -f latest=true
 
 ### Chạy bản đã phát hành
 
-Thay `DOCKER_ID` bằng tên tài khoản Docker Hub. Đổi cổng phía máy chủ thành `7861` nếu ứng dụng cục bộ đang dùng `7860`.
+Dùng [kho Docker Hub của dự án](https://hub.docker.com/r/vuxuansang/timexer-dinov3-voice-age/tags). Cổng `7861` trên máy chủ giúp tránh xung đột khi ứng dụng cục bộ đang dùng `7860`.
 
 ```bash
-docker pull DOCKER_ID/timexer-dinov3-voice-age:latest
-docker run --rm -p 127.0.0.1:7861:7860 DOCKER_ID/timexer-dinov3-voice-age:latest
+docker pull vuxuansang/timexer-dinov3-voice-age:latest
+docker run --rm -p 127.0.0.1:7861:7860 vuxuansang/timexer-dinov3-voice-age:latest
 ```
 
 Mở [tổng đài](http://127.0.0.1:7861/call) hoặc [trạng thái](http://127.0.0.1:7861/api/health). Nếu có mã nguồn, chạy `python scripts/smoke_container.py http://127.0.0.1:7861` trong cửa sổ khác. Khi dùng `--rm` và không gắn volume, dữ liệu phiên trong container bị xóa khi dừng.
