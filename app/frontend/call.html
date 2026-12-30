@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tổng đài AI · TimeXer</title>
-  <link rel="stylesheet" href="/static/call.css">
+  <link rel="stylesheet" href="/static/call.css?v=2">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -28,7 +28,7 @@
   <div class="intro">
     <div><div class="eyebrow">Viễn thông &nbsp; / &nbsp; Mô phỏng</div>
       <h1>Tổng đài chăm sóc khách hàng</h1>
-      <p>Trò chuyện bằng tiếng Việt. Phiên mô phỏng không kết nối nhà mạng thật.</p>
+      <p>Bấm bắt đầu và cho phép dùng micro. Tổng đài tự gửi câu nói sau khoảng 0,8 giây im lặng.</p>
     </div>
     <button id="toggle" class="primary"><svg><use href="#phone"/></svg><span>Bắt đầu cuộc gọi</span></button>
   </div>
@@ -47,16 +47,23 @@
             <circle cx="112" cy="32" r="30"/><use href="#headset" x="97" y="17" width="30" height="30"/>
           </svg>
           <h2>Bạn cần hỗ trợ gì?</h2>
-          <p>Chọn một tình huống để thử, nhập yêu cầu hoặc dùng micro.</p>
+          <p>Gọi rảnh tay bằng micro hoặc chọn tình huống để thử bằng văn bản.</p>
           <div id="examples"></div>
         </div>
         <div id="log" role="log" aria-label="Nội dung cuộc gọi"></div>
       </div>
       <div class="tray">
         <div id="quick" aria-label="Gợi ý trả lời"></div>
-        <div class="line notice" id="audio-status" hidden><span></span><button id="stop-audio">Dừng</button></div>
+        <div class="line notice" id="audio-status" hidden><span></span><button id="stop-audio">Ngắt lời</button></div>
         <div id="error" role="alert" hidden></div>
         <div id="preview" hidden></div>
+        <div id="voice" class="line" hidden>
+          <div class="agent">
+            <span class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <div><strong id="voice-title"></strong><small id="voice-note"></small></div>
+          </div>
+          <button id="mic-mode"><svg><use href="#mic"/></svg><span>Tắt mic</span></button>
+        </div>
         <form id="composer">
           <textarea id="message" rows="2" maxlength="500" aria-label="Nội dung yêu cầu" placeholder="Nhập nội dung hoặc bấm Ghi âm…" required></textarea>
           <div class="line">
@@ -68,7 +75,7 @@
             <button id="send-turn" class="primary" disabled>Gửi<svg><use href="#send"/></svg></button>
           </div>
         </form>
-        <small id="hint">Tối đa 20 giây mỗi lượt. Có thể sửa bản chép lời trước khi gửi.</small>
+        <small id="hint">Chế độ thủ công · Ghi tối đa 20 giây, sửa bản chép lời rồi gửi.</small>
       </div>
     </section>
     <aside>
@@ -80,20 +87,25 @@
           <button data-style="guided" aria-pressed="false">Từng bước</button>
         </div>
         <label class="line">Đọc phản hồi thành tiếng<input id="speak" class="switch" type="checkbox" checked></label>
-        <label class="line">Gợi ý theo nhóm tuổi<input id="use-age" class="switch" type="checkbox"></label>
-        <p>Bật để TimeXer phân tích bản ghi tiếp theo. Lựa chọn của bạn luôn được ưu tiên.</p>
+        <label class="line">Ước lượng nhóm tuổi<input id="use-age" class="switch" type="checkbox"></label>
+        <p>Tổng hợp giọng của một người qua các lượt nói. Tắt để xóa kết quả.</p>
       </section>
       <section class="card insights">
-        <h2>Phân tích lượt nói</h2>
+        <h2>Phân tích cuộc gọi</h2>
         <dl>
           <div><dt>Yêu cầu</dt><dd id="intent">Chưa có</dd></div>
           <div><dt>Cách trả lời</dt><dd id="chosen-style">—</dd></div>
           <div><dt>Tốc độ đọc</dt><dd id="speed">—</dd></div>
         </dl>
         <div class="assessment">
-          <div class="line"><strong>Ước lượng tuổi</strong><span id="age-status">Đang tắt</span></div>
-          <div id="scores"></div>
-          <p id="reason">Bạn có thể dùng toàn bộ dịch vụ mà không cần ước lượng tuổi.</p>
+          <div class="line"><strong>Nhóm tuổi ước lượng</strong><span id="age-status">Đang tắt</span></div>
+          <div id="age-group" aria-live="polite"></div>
+          <p id="age-note">Bật ước lượng nhóm tuổi để xem kết quả khi nói.</p>
+          <details id="age-detail" hidden>
+            <summary>Xem điểm chi tiết</summary>
+            <div id="scores"></div>
+            <p id="reason"></p>
+          </details>
         </div>
       </section>
       <div class="privacy"><svg><use href="#bars"/></svg><p>Máy chủ xử lý tại chỗ. Tổng đài không ghi âm thanh hay hội thoại vào lịch sử dự đoán. Tránh cung cấp thông tin cá nhân.</p></div>
@@ -112,6 +124,7 @@
   </details>
 </main>
 <script src="/static/audio-utils.js"></script>
-<script src="/static/call.js"></script>
+<script src="/static/call-voice.js?v=2"></script>
+<script src="/static/call.js?v=2"></script>
 </body>
 </html>

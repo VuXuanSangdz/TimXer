@@ -36,7 +36,7 @@ def _runtime(kind):
     return sherpa_onnx
 
 
-def decode(blob: bytes) -> tuple[np.ndarray, list[str]]:
+def decode(blob: bytes, *, short_reply: bool = False) -> tuple[np.ndarray, list[str]]:
     """Limit decoded duration and channels before allocating the full waveform."""
     try:
         with sf.SoundFile(BytesIO(blob)) as f:
@@ -53,7 +53,7 @@ def decode(blob: bytes) -> tuple[np.ndarray, list[str]]:
     if sr != SAMPLE_RATE:
         import soxr
         pcm = soxr.resample(pcm, sr, SAMPLE_RATE)
-    return pcm, check_signal(pcm)
+    return pcm, check_signal(pcm, short_reply=short_reply)
 
 
 def wav(samples, rate):

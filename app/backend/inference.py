@@ -31,7 +31,7 @@ class AudioInputError(ValueError):
     """Lỗi bản ghi có thể hướng dẫn người dùng khắc phục."""
 
 
-def check_signal(samples: np.ndarray) -> list[str]:
+def check_signal(samples: np.ndarray, *, short_reply: bool = False) -> list[str]:
     """Check amplitude before peak normalization. This is not speech detection."""
     if len(samples) < 0.8 * SAMPLE_RATE:
         raise AudioInputError("Bản ghi quá ngắn. Hãy nói liên tục trong 3–8 giây.")
@@ -40,12 +40,14 @@ def check_signal(samples: np.ndarray) -> list[str]:
     frame = SAMPLE_RATE // 50
     frames = samples[:len(samples) // frame * frame].reshape(-1, frame)
     rms = np.std(frames, axis=1)
-    if np.count_nonzero(rms >= 0.001) < 20:
+    # A spoken "có" can last less than 400 ms. Only conversational STT opts in.
+    active_frames = np.count_nonzero(rms >= 0.001)
+    if active_frames < (6 if short_reply else 20):
         raise AudioInputError("Tín hiệu quá yếu hoặc gần như im lặng. Kiểm tra micro và ghi lại.")
     warnings = []
     if np.mean(np.abs(samples) >= 0.999) > 0.01:
         warnings.append("Âm thanh có dấu hiệu vỡ tiếng. Hãy giảm âm lượng đầu vào.")
-    if np.count_nonzero(rms >= 0.001) < 100:
+    if active_frames < 100:
         warnings.append("Có ít hơn 2 giây tín hiệu rõ. Thử đọc một câu dài hơn.")
     return warnings
 

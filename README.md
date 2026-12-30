@@ -12,7 +12,7 @@ python scripts/run_demo.py --call
 
 Lần đầu cần mạng để tải khoảng 94 MB mô hình giọng nói vào `app/model/speech/`. Sau đó chỉ chạy lệnh cuối. Cờ `--call` mở [Tổng đài](http://127.0.0.1:7860/call). Bỏ cờ này để mở [Dự đoán](http://127.0.0.1:7860/). Các trang khác gồm [Thực nghiệm](http://127.0.0.1:7860/static/evaluation.html) và [Swagger](http://127.0.0.1:7860/docs). Dùng `--no-browser` để tắt tự mở trình duyệt, `--port 7861` nếu cổng mặc định đang bận và Ctrl+C để dừng. Nên chạy thử trước giờ báo cáo để thư viện âm thanh khởi tạo.
 
-Trong tổng đài, bật **Gợi ý theo nhóm tuổi** nếu muốn dùng điểm từ TimeXer. Ghi âm câu báo mất Wi-Fi, kiểm tra bản chép lời rồi gửi. So sánh **Ngắn gọn** và **Từng bước** trên chính câu trả lời đó. Có thể nhập chữ mà không cần ước lượng tuổi. Hệ thống không gọi điện, đăng ký gói cước hay truy vấn thuê bao thật.
+Trong tổng đài, bật **Ước lượng nhóm tuổi** nếu muốn thử TimeXer. Bấm **Bắt đầu cuộc gọi**, cấp quyền micro và đợi **Đang nghe**. Nói “Mạng Wi-Fi nhà tôi không vào được” rồi dừng khoảng 0,8 giây. Tổng đài tự gửi, đọc phản hồi và nghe câu tiếp theo. Bấm **Tắt mic** để chuyển sang nhập chữ hoặc ghi thủ công. Khi kết thúc, giao diện giữ một nhóm tuổi ước lượng tổng hợp cho cuộc gọi. Hệ thống không gọi điện, đăng ký gói cước hay truy vấn thuê bao thật.
 
 ![Tổng đài AI mô phỏng](reports/figures/app_call.png)
 

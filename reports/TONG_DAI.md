@@ -18,11 +18,13 @@ Mở [tổng đài](http://127.0.0.1:7860/call), [tài liệu FastAPI](http://12
 
 ## Thử trong một phút
 
-1. Bật **Gợi ý theo nhóm tuổi** nếu muốn dùng TimeXer. Bấm **Bắt đầu cuộc gọi** và nghe lời chào.
-2. Bấm **Ghi âm**, nói “Mạng Wi-Fi nhà tôi không vào được, tôi phải làm thế nào?” rồi dừng. Nếu micro bị chặn, tải tệp hoặc nhập câu trực tiếp.
-3. Xem và chỉnh bản chép lời trước khi bấm **Gửi**. Cột bên cạnh cho biết ý định, cách tư vấn, tốc độ đọc và lý do dùng hay bỏ qua gợi ý tuổi.
-4. Đổi qua **Ngắn gọn** và **Từng bước**. Ứng dụng soạn lại cùng một phản hồi, giữ nguyên bước hội thoại. Bấm **Nghe lại** nếu trình duyệt chặn tự phát âm thanh.
-5. Trả lời **Có, đèn đang sáng**, **Không có đèn đỏ**, rồi **Đã vào được** để thấy câu hỏi thay đổi theo ngữ cảnh. Bấm **Kết thúc**. Cuộc gọi mới sẽ xóa hội thoại cũ khỏi giao diện.
+1. Bật **Ước lượng nhóm tuổi** nếu muốn thử TimeXer. Bấm **Bắt đầu cuộc gọi**, cho phép dùng micro và nghe lời chào.
+2. Khi thấy **Đang nghe**, nói “Mạng Wi-Fi nhà tôi không vào được, tôi phải làm thế nào?” rồi dừng khoảng 0,8 giây. Trình duyệt tự gửi câu nói đến máy chủ.
+3. Đợi tổng đài hỏi về đèn nguồn, trả lời “Có, đèn đang sáng”. Tiếp tục với “Không có đèn đỏ” và “Đã vào được”. Tổng đài tạm ngừng nhận âm thanh khi đang xử lý hoặc đọc, sau đó tự nghe tiếp. Dùng **Ngắt lời** nếu muốn kết thúc lời đọc sớm.
+4. Chọn **Ngắn gọn** hoặc **Từng bước** để so sánh cách trả lời cùng một yêu cầu. Bấm **Nghe lại** nếu trình duyệt chặn tự phát âm thanh.
+5. Bấm **Kết thúc** để đóng micro và xem một nhóm tuổi ước lượng cho cuộc gọi nếu đã có bản ghi phù hợp. Mở **Xem điểm chi tiết** khi cần giải thích độ chắc chắn. Bắt đầu cuộc gọi mới sẽ xóa hội thoại và điểm cũ trên giao diện.
+
+**Chế độ thủ công** vẫn cho phép sửa bản chép lời trước khi gửi. Bấm **Tắt mic** để chuyển sang chế độ này hoặc nhập chữ ngay từ đầu. Nếu bị chặn quyền micro, có thể tải tệp hoặc nhập yêu cầu. Bấm **Bật mic** để chuyển lại chế độ rảnh tay.
 
 ![Giao diện đang thử tình huống mạng Wi-Fi bằng giọng nói tổng hợp](figures/app_call.png)
 
@@ -73,17 +75,20 @@ Trong ứng dụng tích hợp, `/api/calls` tự xác định ý định và c�
 
 ### Nguyên tắc cá nhân hóa
 
-- Giao diện mặc định tắt ước lượng tuổi. Điểm chỉ áp dụng cho lượt thu âm được phân tích. Lượt nhập chữ vẫn có đầy đủ chức năng tư vấn.
+- Giao diện mặc định tắt ước lượng tuổi. Khi bật, trình duyệt giữ điểm tổng hợp của một người nói trong cuộc gọi. Mỗi nhóm có điểm bằng trung bình các điểm của nhóm đó qua các lượt, với trọng số là thời lượng từng đoạn tính bằng giây, tối đa 5 giây mỗi đoạn. Nhóm có điểm tổng hợp cao nhất là kết quả chính. Đây là quy tắc tổng hợp thử nghiệm, chưa đo mức cải thiện độ chính xác.
+- Lượt micro dưới 1,5 giây chỉ dùng để chép lời. Các đoạn có cảnh báo chỉ cho ước lượng sơ bộ khi chưa có đoạn đạt chất lượng. Khi có đoạn đạt chất lượng, hệ thống chỉ tổng hợp các đoạn đạt chất lượng. Nhập chữ, nghe lại hoặc đổi cách tư vấn không tăng số mẫu. Tắt ước lượng để xóa điểm. Khi đổi người nói, hãy bắt đầu cuộc gọi mới.
 - Khi tự động, chỉ dùng điểm khi nhóm đầu đạt tối thiểu 0,60, hơn nhóm thứ hai ít nhất 0,25 và không có cảnh báo âm thanh. Đây là ngưỡng minh họa, chưa hiệu chỉnh trên tập xác thực. Không dùng để xác minh tuổi hay giới hạn quyền tiếp cận dịch vụ.
 - Quy tắc minh họa gợi ý `guided` cho nhóm 50–64 và 65+, `brief` cho 18–29, `standard` cho các nhóm còn lại. Chưa có bằng chứng người ở một độ tuổi cụ thể sẽ thích một cách trả lời nhất định. Khách hàng luôn có thể tự chọn. Lựa chọn rõ ràng được ưu tiên. Thiếu điểm hoặc điểm không đủ ngưỡng thì chế độ tự động dùng `standard`.
 - Nhận diện yêu cầu kết hợp ngữ cảnh, cụm từ tiếng Việt và TF-IDF ký tự từ các câu mẫu tự soạn. Sáu chủ đề chính là Wi-Fi, Internet gia đình, dữ liệu di động, hóa đơn, khiếu nại và gặp nhân viên. Hệ thống hỏi lại khi không nhận diện được. Phản hồi theo kịch bản, chưa được đánh giá bằng bộ hội thoại thực tế.
 
 ### Dữ liệu và lỗi
 
-- API STT nhận WAV, FLAC hoặc MP3 mà libsndfile giải mã được, tối đa 8 MiB và từ 0,8 đến 20 giây, một hoặc hai kênh, 8–96 kHz. Giao diện chuyển các định dạng trình duyệt hỗ trợ sang WAV 16 kHz trước khi gửi. Chỉ dùng localhost hoặc HTTPS cho micro.
+- Chế độ rảnh tay nhận diện tiếng nói theo năng lượng so với mức nền, giữ một đoạn âm thanh trước lúc phát hiện và tự ngắt sau khoảng 0,8 giây im lặng hoặc khi đủ 19 giây. Hãy nói từng câu trong môi trường yên tĩnh. Tiếng ồn lớn có thể kích hoạt nhầm và khoảng dừng dài có thể tách một câu thành hai lượt.
+- API STT nhận WAV, FLAC hoặc MP3 mà libsndfile giải mã được, tối đa 8 MiB và từ 0,8 đến 20 giây, một hoặc hai kênh, 8–96 kHz. Chế độ rảnh tay gửi WAV mono ở tần số của trình duyệt, máy chủ chuyển về 16 kHz. Bản ghi thủ công được chuyển sang WAV 16 kHz trước khi gửi. Chỉ dùng localhost hoặc HTTPS cho micro.
 - Các API tổng đài không ghi âm thanh, văn bản hay điểm tuổi vào SQLite. Khi chạy trên máy chủ khác, trình duyệt gửi tệp đến chính máy chủ đó. Không đưa dữ liệu khách hàng thật vào bản mô phỏng.
 - HTTP 400 cho tệp rỗng, 413 khi vượt kích thước, 422 khi âm thanh hoặc dữ liệu đầu vào không hợp lệ, 503 khi thiếu bộ giọng nói. Nếu thiếu mô hình, vẫn có thể thử luồng văn bản.
 - Chạy `python -m pytest tests -q` sau khi cài thêm PyTorch CPU, pytest và httpx. Bài kiểm thử giọng nói thật của mô hình được bỏ qua nếu chưa cài tệp STT/TTS. Bài kiểm thử dùng giọng nói tổng hợp, không đo độ chính xác nhận dạng trên khách hàng thực tế.
+- Chạy `node --test tests/call-voice.test.cjs` để kiểm tra tách lượt, loại tiếng động ngắn và tổng hợp nhóm tuổi.
 
 ### Mô hình tiếng Việt
 

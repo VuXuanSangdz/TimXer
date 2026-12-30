@@ -154,11 +154,23 @@ def identify(text: str, state: State = "open") -> dict:
             return match("agent")
         if message in ("khong", "thoi", "khong can"):
             return match("greeting")
-    if state in ("power", "signal", "retry") and len(message.split()) <= 10:
+    new_topic = r"\b(hoa don|nhan vien|khieu nai|goi|data|dang ky|5g|4g|thanh toan|tien cuoc|lap mang)\b"
+    if state in ("power", "signal", "retry") and not re.search(new_topic, message):
+        # Prefer an explicit observation to a stray "có" or "không" elsewhere in a long answer.
+        if state == "power" and re.search(r"\bden\b", message):
+            if re.search(r"\b(khong|chua|chang) (he |con )?(thay |co )?den\b", message):
+                return match("power_off")
+            lamp = re.search(r"\bden\b.{0,75}?\b((?:khong|chua|chang)(?: con)? sang|tat|sang)\b", message)
+            if lamp:
+                return match("power_on" if lamp[1] == "sang" else "power_off")
+        if state == "signal" and re.search(r"\bden\b.{0,60}\bdo\b", message):
+            absent = re.search(r"\b(khong|chua|chang) (he |con )?(thay |co )?(den|bao|nhay|sang|mau|do)\b", message)
+            return match("signal_ok" if absent else "signal_red")
+        if state == "retry" and re.search(r"\b(khong|chua|chang) (vao|truy cap|ket noi) (duoc )?(mang|wifi|internet)\b", message):
+            return match("still_offline")
         negative = re.search(r"\b(khong|chua|tat|van loi|van mat)\b", message)
         positive = re.search(r"\b(co|vang|sang|dang do|roi|duoc|dung)\b", message)
-        new_topic = r"\b(hoa don|nhan vien|khieu nai|goi|data|dang ky|internet|5g|4g|thanh toan|tien cuoc)\b"
-        if (negative or positive) and not re.search(new_topic, message):
+        if len(message.split()) <= 10 and (negative or positive) and "internet" not in message:
             return match({"power": "power_off" if negative else "power_on",
                           "signal": "signal_ok" if negative else "signal_red",
                           "retry": "still_offline" if negative else "resolved"}[state])

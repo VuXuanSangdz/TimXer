@@ -84,10 +84,11 @@ def personalize(payload: support.PersonalizeInput):
 
 
 def _listen(blob, analyze_age, source, predictor):
-    samples, warnings = speech.decode(blob)
+    samples, warnings = speech.decode(blob, short_reply=source == "mic")
     text = speech.transcribe(samples)
     age = None
-    if analyze_age:
+    # A one-word mic reply is useful to STT, but too little evidence for age.
+    if analyze_age and (source != "mic" or len(samples) >= 1.5 * SAMPLE_RATE):
         try:
             # No /api/predict history entry for a call. Never store the waveform.
             prediction = predictor.predict(speech.wav(samples, SAMPLE_RATE), source_mic=source == "mic")

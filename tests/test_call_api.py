@@ -67,6 +67,11 @@ def test_dialogue(client):
     state = step(state, "Đã vào được", "resolved")
     assert state == "open"
     assert step("power", "Không sáng", "power_off") == "power"
+    assert step("power", "Tôi đã kiểm tra rồi, đèn nguồn màu xanh trên bộ phát mạng vẫn đang sáng bình thường", "power_on") == "signal"
+    assert step("power", "Đèn nguồn vẫn sáng nhưng tôi không vào mạng được", "power_on") == "signal"
+    assert step("power", "Tôi vừa kiểm tra và thấy đèn nguồn của bộ phát không còn sáng", "power_off") == "power"
+    assert step("signal", "Tôi đã nhìn kỹ rồi, không thấy đèn nào nhấp nháy màu đỏ cả", "signal_ok") == "retry"
+    assert step("retry", "Tôi đã thử khởi động lại rồi nhưng vẫn chưa vào được mạng", "still_offline") == "open"
     assert step("signal", "Có đèn đỏ", "signal_red") == "handoff"
     assert step("handoff", "Có", "agent") == "open"
     assert step("usage", "Tôi họp trực tuyến", "heavy_use") == "open"
@@ -93,6 +98,19 @@ def test_gate_and_user_preference(client):
     assert default["style"] == "standard" and default["uncertainty"]["group"] is None
     for bad in [age([1]), age([1, 1, 0, 0, 0]), age([-.1, .2, .3, .3, .3]), {"probs": {"age": 1}}]:
         assert client.post("/api/uncertainty", json=bad).status_code == 422
+
+
+def test_short_mic_reply_only_for_transcription(client, monkeypatch):
+    monkeypatch.setattr(speech, "transcribe", lambda samples: "Có")
+    signal = np.zeros(16000)
+    signal[3200:6400] = .08 * np.sin(np.arange(3200) * .2)
+    files = {"file": ("short.wav", speech.wav(signal, 16000))}
+    data = {"source": "mic", "analyze_age": True}
+    result = client.post("/api/stt", files=files, data=data).json()
+    assert result["text"] == "Có" and result["age"] is None
+    assert client.post("/api/stt", files=files).status_code == 422
+    silent = {"file": ("quiet.wav", speech.wav(np.zeros(16000), 16000))}
+    assert client.post("/api/stt", files=silent, data=data).status_code == 422
 
 
 def test_bad_audio_and_text(client, monkeypatch, tmp_path):
