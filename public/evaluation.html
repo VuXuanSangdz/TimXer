@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thực nghiệm phân loại nhóm tuổi · TimeXer AI</title>
+  <link rel="stylesheet" href="evaluation.css">
+</head>
+<body>
+  <header>
+    <div class="wrap menu">
+      <div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#365fef"/><path d="M8 16v5m5-10v15m5-20v24m5-18v12m5-9v6" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>TimeXer AI</div>
+      <nav><a href="/" id="back">← An Nhiên</a><button id="print" type="button">In báo cáo</button></nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Chuyên đề trí tuệ nhân tạo &nbsp; / &nbsp; Common Voice 17</div>
+        <h1>Phân loại nhóm tuổi từ giọng nói</h1>
+        <p id="counts" aria-live="polite">Đang đọc kết quả kiểm thử…</p>
+      </div>
+      <div class="segmented" id="languages" aria-label="Ngôn ngữ kiểm thử" role="group"></div>
+    </div>
+    <div id="report" hidden>
+      <div class="metrics">
+        <div><span>Đúng nhóm tuổi</span><b id="accuracy"></b><small id="correct"></small></div>
+        <div><span>Macro-F1</span><b id="macro"></b><small>Trung bình F1 của 5 lớp</small></div>
+        <div><span>Lệch tối đa 1 nhóm</span><b id="near"></b><small>Gồm cả dự đoán đúng</small></div>
+        <div><span>Điểm softmax trung bình</span><b id="score"></b><small id="gap"></small></div>
+      </div>
+      <div class="panels">
+        <section>
+          <div class="section-label">01 &nbsp; / &nbsp; So sánh kiến trúc</div>
+          <h2>Thành phần nào giúp mô hình?</h2>
+          <p>Hai dòng đầu so sánh V2 và V3 trên cùng bản ghi. Chọn một phiên bản để xem chi tiết từng nhóm tuổi.</p>
+          <div class="model-row headings"><span>Cấu hình TimeXer</span><span>Macro-F1</span><span>Đúng</span></div>
+          <div id="runs"></div>
+          <div class="note" id="comparison"></div>
+        </section>
+        <section>
+          <div class="section-label">02 &nbsp; / &nbsp; Ma trận nhầm lẫn</div>
+          <h2>Mô hình hay nhầm nhóm nào?</h2>
+          <p>Hàng là nhãn thật, cột là dự đoán. Màu đậm hơn thể hiện tỷ lệ cao hơn trong hàng.</p>
+          <div class="matrix-tools">
+            <span id="chosen"></span>
+            <label><input id="rates" type="checkbox"> Hiện %</label>
+          </div>
+          <table id="matrix" aria-label="Ma trận nhầm lẫn theo nhóm tuổi"></table>
+          <div class="note" id="error-case"></div>
+        </section>
+      </div>
+      <section id="threshold">
+        <div class="section-label">03 &nbsp; / &nbsp; Thử thay đổi ngưỡng</div>
+        <h2>Nếu chỉ trả lời khi điểm đủ cao?</h2>
+        <div class="threshold-layout">
+          <div>
+            <p>Kéo để giữ lại những bản ghi có điểm softmax cao nhất đạt ngưỡng. Các chỉ số phía trên luôn dùng toàn bộ mẫu đã chọn.</p>
+            <label for="cut">Ngưỡng điểm <output id="level" for="cut"></output></label>
+            <input id="cut" type="range" min="0" max="90" step="10" value="60">
+            <div class="scale"><span>0%</span><span>90%</span></div>
+          </div>
+          <div id="selection" aria-live="polite"></div>
+        </div>
+        <p class="note">Đây là mô phỏng trên tập kiểm thử. Muốn triển khai, cần chọn ngưỡng trên tập xác thực rồi đánh giá trên dữ liệu độc lập. Điểm cao vẫn có thể đi kèm dự đoán sai.</p>
+      </section>
+      <section>
+        <div class="section-label">04 &nbsp; / &nbsp; Phân tích theo lớp</div>
+        <h2>Nhóm nào còn thiếu dữ liệu?</h2>
+        <div class="scroll"><table id="classes" aria-label="Hiệu quả theo nhóm tuổi"></table></div>
+        <p class="note" id="coverage"></p>
+        <details>
+          <summary>Phương pháp tính và giới hạn</summary>
+          <p>Cả ba phiên bản chạy trên cùng 1.255 bản ghi, mỗi bản ghi có cùng trọng số. V2 kết hợp TimeXer-DINOv3, ngữ điệu và CAM++. V3 bổ sung WeSpeaker cùng dữ liệu tiếng Việt từ Common Voice 22 và LSVSC. Nhãn mô tả của LSVSC chỉ dùng để học thứ tự tuổi. Sáu cấu hình còn lại là các thí nghiệm ban đầu. V1 chạy lại bằng ONNX có một dự đoán khác bản dùng đặc trưng lưu sẵn.</p>
+          <p>Macro-F1 lấy trung bình F1 trên năm lớp cố định. Khi không có mẫu thật, bảng ghi dấu gạch ngang cho lớp đó và quy ước F1 bằng 0 trong phép tính trung bình. Cần thận trọng khi đối chiếu hai ngôn ngữ có thành phần lớp khác nhau.</p>
+          <p id="bootstrap"></p>
+          <p>Nhãn tuổi của Common Voice theo thập niên. Việc gán teens vào dưới 18 và sixties vào 50–64 có thể làm sai nhãn ở ranh giới tuổi. Hệ thống không dùng để xác minh tuổi cá nhân.</p>
+        </details>
+      </section>
+      <footer>TimeXer AI &nbsp; · &nbsp; DINOv3 ViT-S/16 &nbsp; · &nbsp; 5 nhóm tuổi &nbsp; · &nbsp; Kết quả kiểm thử lưu trong dự án</footer>
+    </div>
+  </main>
+  <script src="evaluation.js"></script>
+</body>
+</html>

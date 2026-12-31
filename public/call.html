@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>An Nhiên · Hỗ trợ tâm lý bằng giọng nói</title>
+  <link rel="stylesheet" href="/static/call.css?v=5">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="headset" viewBox="0 0 24 24"><path d="M3 14v-3a9 9 0 1 1 18 0v6a4 4 0 0 1-4 4h-5"/><rect x="3" y="11" width="4" height="7" rx="2"/><rect x="17" y="11" width="4" height="7" rx="2"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M7.8 3H4a2 2 0 0 0-2 2c0 8 9 17 17 17a2 2 0 0 0 2-2v-3.8l-5-2-2 2c-3-1.5-4.8-3.2-6.3-6.2l2-2z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="m3 3 19 9-19 9 3-9zM6 12h16"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+  <symbol id="leaf" viewBox="0 0 24 24"><path d="M12 21C11 10 3 15 2 6c8 0 10 4 10 12 0-12 3-14 10-15 0 10-7 9-10 14m-6 3q6 3 12-2"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><path d="M2 18h20M5 21h14M6 15a6 6 0 0 1 12 0M12 3v3m-8 1 2 2m12 0 2-2M1 13h2m18 0h2"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 1 1 9 4a9 9 0 0 0 11 11ZM17 3v6m-3-3h6"/></symbol>
+  <symbol id="wind" viewBox="0 0 24 24"><path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h8a3 3 0 1 1-3 3"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.8 13C-2 6 7-1 12 6c5-7 14 0 8.2 7Z"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M2 20c0-8 12-8 12 0M15 4a4 4 0 0 1 0 8m1 2c4 0 6 2 6 6"/></symbol>
+  <symbol id="bubble" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V5Zm4 6h8"/></symbol>
+</svg>
+<header><div class="wrap menu">
+  <a class="brand" href="/"><svg><use href="#leaf"/></svg>An Nhiên</a>
+  <nav><a href="/call" aria-current="page">Trò chuyện</a><a href="/predict">Ước lượng tuổi</a><a href="/static/evaluation.html">Thực nghiệm</a><a href="/docs" target="_blank" rel="noopener">API ↗</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><div class="eyebrow">Hỗ trợ tâm lý &nbsp; · &nbsp; TimeXer</div>
+      <h1>Hôm nay bạn thấy thế nào?</h1>
+      <p>Dùng tình huống giả định để thử. Lời kể và âm thanh được gửi qua Render đến máy của người trình bày để xử lý. Tránh chia sẻ thông tin riêng tư.</p>
+    </div>
+    <button id="toggle" class="primary"><svg><use href="#phone"/></svg><span>Bắt đầu trò chuyện</span></button>
+  </div>
+  <div class="grid">
+    <section class="card conversation">
+      <div class="line call-head">
+        <div class="agent"><span class="avatar"><svg><use href="#leaf"/></svg></span>
+          <div><h2>An Nhiên <span class="badge" id="model" aria-live="polite">Đang kết nối</span></h2><div id="status" class="sub" role="status">Sẵn sàng lắng nghe</div></div>
+        </div>
+        <div class="timer"><i></i><span id="time">00:00</span><button id="clear" title="Kết thúc và xóa phiên" type="button">Xóa phiên</button></div>
+      </div>
+      <div id="urgent" role="alert" hidden>
+        <strong>Ưu tiên an toàn</strong> · Nếu đang nguy hiểm, hãy tìm người ở cạnh và gọi cấp cứu tại nơi bạn ở.
+        Tại Việt Nam <a href="tel:115">gọi 115</a> hoặc <a href="tel:111">111 để bảo vệ trẻ em</a>. Ứng dụng không tự gọi.
+      </div>
+      <div id="stream">
+        <div id="empty">
+          <svg class="landscape" viewBox="0 0 320 96" aria-hidden="true">
+            <circle cx="158" cy="44" r="34" fill="#ffcd91"/>
+            <path fill="#d8e6d7" d="M10 69Q68 22 113 46T224 53L299 73Z"/>
+            <path fill="#9ec6b1" d="M53 71C141 30 131 82 206 40Q251 16 310 72Z"/>
+            <path fill="#6da58e" d="M0 73Q49 45 104 65L141 73ZM173 73Q205 49 245 54T320 73Z"/>
+            <path stroke="#86b7a5" stroke-width="2" d="M58 78h204m-163 6h109m-80 6h46"/>
+            <path stroke="#fff8ec" stroke-width="2" d="M122 73h76m-64 6h49m-39 5h28"/>
+            <path stroke="#396e60" stroke-width="2" d="M78 23q5 0 8 5 3-5 8-5m6-8q4 0 6 4 2-4 6-4"/>
+            <path fill="#326e5e" d="M243 73h50l-14-6-10-14-1 9-11-20 2 18-6-5 2 9Zm-207 0 15-10 1-12 9 13 1-22 10 20 4-7 4 11 13 7Z"/>
+          </svg>
+          <h2>Bạn muốn bắt đầu từ đâu?</h2>
+          <p>Kể chuyện của bạn hoặc chọn một chủ đề để thử.</p>
+          <div id="examples"></div>
+        </div>
+
+        <div id="log" role="log" aria-label="Nội dung trò chuyện"></div>
+      </div>
+      <div class="tray">
+        <div id="quick" aria-label="Gợi ý trả lời"></div>
+        <div class="line notice" id="audio-status" hidden><span></span><button id="stop-audio">Ngắt lời</button></div>
+        <div id="engine-note" role="status" hidden></div>
+        <div id="error" role="alert" hidden></div>
+        <div id="preview" hidden></div>
+        <div id="voice" class="line" hidden>
+          <div class="agent">
+            <span class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <div><strong id="voice-title"></strong><small id="voice-note"></small></div>
+          </div>
+          <button id="mic-mode"><svg><use href="#mic"/></svg><span>Tắt mic</span></button>
+        </div>
+        <form id="composer">
+          <textarea autocomplete="off" spellcheck="false" id="message" rows="2" maxlength="500" aria-label="Lời nhắn" placeholder="Bạn muốn chia sẻ điều gì?" required></textarea>
+          <div class="line">
+            <div class="group">
+              <button type="button" class="soft" id="record"><svg><use href="#mic"/></svg><span>Ghi âm</span></button>
+              <input type="file" id="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.webm" hidden>
+              <button type="button" id="upload"><svg><use href="#upload"/></svg>Tải tệp</button>
+            </div>
+            <button id="send-turn" class="primary" disabled>Gửi<svg><use href="#send"/></svg></button>
+          </div>
+        </form>
+        <small id="hint">Ghi âm tối đa 20 giây. Bạn có thể sửa lời trước khi gửi.</small>
+      </div>
+      <p class="boundary">AI hỗ trợ ban đầu, có thể hiểu sai và không thay thế chuyên gia tâm lý. Nếu đang nguy hiểm tại Việt Nam, <a href="tel:115">gọi cấp cứu 115</a>. <a href="tel:111">Bảo vệ trẻ em 111</a>.</p>
+    </section>
+    <aside>
+      <section id="insights" class="card insights">
+        <div class="line"><h2>Gợi ý theo tuổi</h2><span class="badge">TimeXer</span></div>
+        <label class="line opt">Ước lượng từ giọng nói<input id="use-age" class="switch" type="checkbox" autocomplete="off"></label>
+        <div class="assessment" id="assessment" hidden>
+          <div class="line"><strong>Nhóm tuổi ước lượng</strong><span id="age-status">Đang tắt</span></div>
+          <div id="age-group" aria-live="polite"></div>
+          <p id="age-note"></p>
+          <button id="confirm-age" type="button" class="primary" hidden></button>
+          <details id="age-detail" hidden>
+            <summary>Xem điểm chi tiết</summary>
+            <div id="scores"></div>
+            <p id="reason"></p>
+          </details>
+        </div>
+        <label for="age-choice">Nhóm tuổi bạn muốn dùng</label>
+        <select id="age-choice" autocomplete="off">
+          <option value="">Không dùng tuổi</option>
+          <option value="&lt;18">Dưới 18 tuổi</option>
+          <option value="18-29">18–29 tuổi</option>
+          <option value="30-49">30–49 tuổi</option>
+          <option value="50-64">50–64 tuổi</option>
+          <option value="65+">Từ 65 tuổi</option>
+        </select>
+        <p id="age-policy">Chọn trực tiếp hoặc xác nhận ước lượng khi đủ độ tin cậy. Thay đổi nhóm để xem lại gợi ý cho cùng một câu chuyện.</p>
+        <details id="compare" hidden><summary>So sánh với gợi ý chung</summary><p id="neutral"></p></details>
+      </section>
+      <section class="card preferences">
+        <h2>Cách phản hồi</h2>
+        <div class="seg" role="group" aria-label="Chọn cách phản hồi">
+          <button data-style="auto" aria-pressed="true">Tiêu chuẩn</button>
+          <button data-style="brief" aria-pressed="false">Ngắn gọn</button>
+          <button data-style="guided" aria-pressed="false">Từng bước</button>
+        </div>
+        <label class="line">Đọc phản hồi thành tiếng<input id="speak" class="switch" type="checkbox"></label>
+        <dl>
+          <div><dt>Nguồn trả lời</dt><dd id="reply-source">—</dd></div>
+          <div><dt>Chủ đề</dt><dd id="intent">—</dd></div>
+          <div><dt>Gợi ý</dt><dd id="chosen-style">—</dd></div>
+          <div><dt>Tốc độ đọc</dt><dd id="speed">—</dd></div>
+        </dl>
+      </section>
+      <div class="privacy"><svg><use href="#leaf"/></svg><p>An Nhiên dùng tối đa 5 lượt gần nhất trong phiên. Hội thoại không được ghi vào lịch sử dự đoán. Bấm Kết thúc để xóa phiên. Tránh chia sẻ thông tin định danh.</p></div>
+    </aside>
+  </div>
+  <details class="card docs"><summary>Cách An Nhiên hoạt động và 7 API</summary>
+
+    <div class="paths">
+      <span><code>GET /api/llm</code>Trạng thái Qwen3.5</span>
+      <span><code>POST /api/calls</code>Điều phối trò chuyện</span>
+      <span><code>POST /api/stt</code>Chép lời tiếng Việt</span>
+      <span><code>POST /api/intent</code>Nhận diện chủ đề</span>
+      <span><code>POST /api/uncertainty</code>Kiểm tra độ chắc chắn</span>
+      <span><code>POST /api/personalize</code>Cá nhân hóa phản hồi</span>
+      <span><code>POST /api/tts</code>Tạo giọng nói WAV</span>
+    </div>
+    <p>Giọng nói được xử lý trên máy chủ chạy ứng dụng. Mô hình TimeXer ước lượng nhóm tuổi. Qwen3.5 4B chạy trên máy chủ của ứng dụng, dùng lời kể và nhóm tuổi bạn xác nhận để tạo phản hồi. Khi mô hình chưa sẵn sàng, ứng dụng hiển thị chế độ cơ bản. Bài tập và hướng dẫn an toàn dùng nội dung soạn sẵn. Hệ thống không suy đoán bệnh lý từ giọng nói và có thể bỏ sót tình huống nguy hiểm.</p>
+    <p>Tham khảo <a href="https://www.who.int/publications/i/item/9789240003927" rel="noreferrer" target="_blank">hướng dẫn ứng phó căng thẳng của WHO</a> và <a href="https://www.nhs.uk/every-mind-matters/mental-health-issues/sleep/" rel="noreferrer" target="_blank">giấc ngủ của NHS</a>.</p>
+    <p>Ngưỡng thử nghiệm cho phép gợi ý khi điểm cao nhất đạt 60%, cách nhóm thứ hai ít nhất 25 điểm phần trăm và không có cảnh báo âm thanh. Điểm softmax không xác minh tuổi. <a href="/docs" target="_blank" rel="noopener">Thử từng API ↗</a></p>
+  </details>
+</main>
+<script src="/static/audio-utils.js"></script>
+<script src="/static/call-voice.js?v=5"></script>
+<script src="/static/call.js?v=5"></script>
+</body>
+</html>

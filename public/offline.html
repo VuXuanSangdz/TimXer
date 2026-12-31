@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>An Nhiên · Chờ kết nối</title>
+<style>body{margin:0;background:#f6f7f1;color:#163e37;font:17px/1.55 system-ui}main{max-width:550px;margin:14vh auto;padding:24px}
+strong{font:700 24px Georgia}h1{line-height:1.25;margin:44px 0 16px}button{font:600 16px system-ui;background:#176454;color:white;border:0;border-radius:12px;padding:14px 20px;cursor:pointer}a{color:#176454;display:inline-block;margin:18px}p{margin-bottom:28px}</style></head>
+<body><main><strong>An Nhiên</strong><h1>Đang chờ máy xử lý AI</h1><p>Trang sẽ tự mở khi người trình bày bật phiên demo. Trong lúc chờ, bạn có thể xem kết quả thực nghiệm.</p>
+<button onclick="location.reload()">Thử lại</button><a href="/static/evaluation.html">Xem thực nghiệm</a></main>
+<script>const start=Date.now(); setInterval(async()=>{if(!document.hidden&&Date.now()-start<180000){try{if((await (await fetch('/ready',{cache:'no-store'})).json()).connected)location.reload()}catch{}}},4000)</script></body></html>
